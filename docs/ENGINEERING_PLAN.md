@@ -44,15 +44,15 @@ Use migrations before adding catalogue/team tables. SQLite works for this low-wr
 
 | PR | Proposed default | Review question |
 | --- | --- | --- |
-| 02 | Case-insensitive usernames, 3–24 ASCII letters/numbers/underscores; seven-day server-issued sessions. Username entry deliberately allows returning to the same demo profile without ownership proof. | Is this entry experience suitable for the demo? |
+| 02 | Case-insensitive usernames, 3–24 ASCII letters/numbers/underscores; seven-day server-issued sessions. Username entry deliberately allows returning to the same demo profile without ownership proof. | Username policy approved by Shiv; session duration remains a proposed implementation default. |
 | 03 | Use all entries from the Pokémon endpoint, including named alternate forms; paginate the display. Normalize only fields actually used. | Should alternate forms be grouped in the UI? |
-| 04 | Allow empty draft teams; require 1–6 members for opponent generation. Initially allow duplicate Pokémon in saved teams because the brief does not prohibit them. | Prefer a species-uniqueness rule? |
+| 04 | Allow empty draft teams; require 1–6 members for opponent generation. Enforce one Pokémon per species, including alternate forms. | Shiv overrode the AI's original duplicate-permitted default after questioning realistic player expectations. Species uniqueness is now settled. |
 | 05 | Type offense, defensive coverage and normalized base stats; deterministic tie-breaking; labels represent heuristic difficulty. | Approve the formula, weights, generation constraints and concrete Easy/Medium/Hard examples before treating them as final. |
 | 06 | Scan all data the app consumes daily, plus a manual CLI invocation. “Last week” means `now - 7 days <= detected_at <= now` in UTC. | Is this freshness/cost tradeoff suitable? |
 | 07 | Alert against current saved-team membership; clear old/new values; fixture mode isolated from live data. | Are event wording and alert relevance clear? |
 | 08 | One backend instance, persistent SQLite volume, same-origin frontend/API; public demo profiles contain no private data. | Approve hosting/provider costs and the final public demo configuration. |
 
-Holocene already approved username-only entry with a production transition plan and preferred difficulty-based interesting matchups. Those are settled direction, not new approval requests. Full battle simulation and calibrated win probabilities are outside the proposed MVP.
+Holocene already approved username-only entry with a production transition plan and preferred difficulty-based interesting matchups. Shiv approved the username policy, heuristic labels instead of calibrated win probabilities, and no playable battle simulator. These are settled direction, not new approval requests. Scoring details remain provisional.
 
 ## Matchup evaluation before implementation
 

@@ -10,6 +10,7 @@ from sqlmodel import SQLModel, text
 from .db import get_db, make_engine
 from .identity import router as identity_router
 from .catalog import Catalog, UpstreamUnavailable, router as catalog_router
+from .teams import router as teams_router
 
 
 def create_app(database_url: str | None = None, *, secure_cookie: bool | None = None):
@@ -28,6 +29,7 @@ def create_app(database_url: str | None = None, *, secure_cookie: bool | None = 
     app.state.secure_cookie = secure_cookie if secure_cookie is not None else os.getenv("COOKIE_SECURE") == "1"
     app.include_router(identity_router)
     app.include_router(catalog_router)
+    app.include_router(teams_router)
 
     @app.exception_handler(UpstreamUnavailable)
     async def upstream_error(request: Request, error: UpstreamUnavailable):

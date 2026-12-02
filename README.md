@@ -1,6 +1,6 @@
 # Pokémon Team Builder
 
-**Status:** runnable profile/session foundation. Team building, matchups and change alerts are planned. [Run and test](docs/DEVELOPMENT.md) · [Engineering plan](docs/ENGINEERING_PLAN.md).
+**Status:** profile entry, catalogue and saved teams implemented. Matchups and change alerts are next. [Run and test](docs/DEVELOPMENT.md) · [Engineering plan](docs/ENGINEERING_PLAN.md).
 
 Browse all Pokémon with names, types, stats, and sprites; create, edit, delete, and reorder saved teams of up to six; generate equally sized opponents; and surface relevant data changes.
 
@@ -20,6 +20,8 @@ Inspired by Super Smash Bros., Tekken, and Street Fighter: character selection, 
 | --- | --- | --- |
 | Password authentication or username-only entry? | Username is sufficient; explain production transition. | Persist teams/alerts under username-selected demo profiles. |
 | Strongest counter or interesting difficulty-based matchups? | Both acceptable; settings preferred. | Easy, Medium, and Hard, from the player's perspective. |
+
+**Human override:** AI proposed allowing duplicate Pokémon; Shiv overrode that default to require one per species, including alternate forms. Shiv also approved the username policy, heuristic difficulty labels and no playable battle simulator; scoring details remain provisional.
 
 ## Username prototype to production
 

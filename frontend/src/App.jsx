@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
-import Catalog from "./Catalog.jsx";
+import Workspace from "./Workspace.jsx";
 
 export default function App() {
   const [profile, setProfile] = useState(null);
@@ -76,9 +76,7 @@ export default function App() {
           Opening the arena…
         </main>
       ) : profile ? (
-        <main className="arena-main">
-          <Catalog />
-        </main>
+        <Workspace key={profile.id} onSessionExpired={() => setProfile(null)} />
       ) : (
         <main className="entry">
           <div className="entry-art" aria-hidden="true">
