@@ -1,6 +1,6 @@
 # Pokémon Team Builder
 
-**Design draft:** planned behavior and rationale; implementation and validation are pending.
+**Status:** runnable profile/session foundation. Team building, matchups and change alerts are planned. [Run and test](docs/DEVELOPMENT.md) · [Engineering plan](docs/ENGINEERING_PLAN.md).
 
 Browse all Pokémon with names, types, stats, and sprites; create, edit, delete, and reorder saved teams of up to six; generate equally sized opponents; and surface relevant data changes.
 
@@ -37,4 +37,4 @@ Propose a scheduled backend job comparing normalized snapshots of every upstream
 
 Demonstrate fixture changes through the real scanner/alert pipeline without duplicate events on repeat scans. Validate team limits, order persistence, profile isolation, difficulty behavior, and the seven-day boundary. Cadence and hosting remain open.
 
-**Before submission:** verify behavior; add setup/test/demo commands and repository/live URLs. **AI assistance to date:** research and README drafting.
+**Before submission:** complete remaining slices and verify the public deployment. **AI assistance:** [contribution record](docs/AI_USAGE.md); human review is pending.
