@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import Catalog from "./Catalog.jsx";
 
 export default function App() {
   const [profile, setProfile] = useState(null);
@@ -75,16 +76,8 @@ export default function App() {
           Opening the arena…
         </main>
       ) : profile ? (
-        <main className="entry">
-          <p className="eyebrow">TRAINER READY</p>
-          <h1>
-            Welcome,
-            <br />
-            <em>{profile.username}.</em>
-          </h1>
-          <p>
-            Your trainer profile is saved. The team builder is the next slice.
-          </p>
+        <main className="arena-main">
+          <Catalog />
         </main>
       ) : (
         <main className="entry">

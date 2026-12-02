@@ -4,6 +4,7 @@ import App from "./App.jsx";
 import { api } from "./api.js";
 
 vi.mock("./api.js", () => ({ api: vi.fn() }));
+vi.mock("./Catalog.jsx", () => ({ default: () => <div>Catalogue</div> }));
 
 describe("trainer entry", () => {
   it("enters a profile through the API", async () => {
