@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from tests.fakes import mock_client
 
 
 @pytest.fixture
@@ -12,6 +13,9 @@ def database_url(tmp_path):
 @pytest.fixture
 def client(database_url):
     with TestClient(create_app(database_url, secure_cookie=False)) as client:
+        client.app.state.catalog.close()
+        client.app.state.upstream_requests = []
+        client.app.state.catalog.client = mock_client(client.app.state.upstream_requests)
         yield client
 
 
