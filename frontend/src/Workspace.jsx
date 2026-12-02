@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api.js";
 import Catalog from "./Catalog.jsx";
 import TeamPanel from "./TeamPanel.jsx";
+import OpponentPanel from "./OpponentPanel.jsx";
 
 export default function Workspace({ onSessionExpired }) {
   const [teams, setTeams] = useState([]);
@@ -132,6 +133,7 @@ export default function Workspace({ onSessionExpired }) {
           <p className="save-status" role="status">
             {busy ? "Saving or loading…" : status}
           </p>
+          <OpponentPanel team={selected} onSave={create} disabled={busy} />
         </aside>
       </div>
     </main>

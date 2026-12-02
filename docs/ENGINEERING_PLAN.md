@@ -16,14 +16,14 @@ Deliver the Holocene case study in independently demonstrable PRs. The MVP is co
 | --- | --- | --- | --- |
 | 01. Plan and decisions | Task 3 | Design README, this plan, review template, AI-use record. | Every requirement maps to a slice; accepted Holocene clarifications are recorded. |
 | 02. Runnable foundation | Task 1 foundation | FastAPI + SQLModel/SQLite, React JS/Vite, username profiles, persistent sessions, health endpoint, setup instructions, CI. | Enter a username; reload and restart the API; return to the same profile; switch profiles. Invalid input fails clearly. Both test suites and production build pass. |
-| 03. Pokémon catalogue | Task 1.1 | PokéAPI adapter, local catalogue cache, paginated responsive grid, search, sprite fallback, loading/error/retry states; initial schema migrations. | Browse the complete resource list, including later pages; see names, types and all six base stats. No fixed 151-Pokémon cap. Upstream failure preserves previously cached data. |
+| 03. Pokémon catalogue | Task 1.1 | PokéAPI adapter, local catalogue cache, paginated responsive grid, search, sprite fallback, loading/error/retry states; additive initial tables. | Browse the complete resource list, including later pages; see names, types and all six base stats. No fixed 151-Pokémon cap. Upstream failure preserves previously cached data. |
 | 04. Saved team builder | Task 1.2–1.3 | Multiple named teams; add/remove/reorder up to six members; transactional writes; keyboard-accessible reorder and mobile layout. | Create two teams, change order, reload, switch profiles, return, delete one. Backend rejects a seventh member, invalid Pokémon, and another profile's team ID. |
 | 05. Difficulty opponents | Task 1.4, clarified | Pure scoring module, same-size Easy/Medium/Hard opponents, explanations, VS presentation. | Fixed calibration teams yield reproducible results and increasing difficulty; sizes 1–6 work; empty teams produce useful guidance. Clearly distinguish scores from win probabilities. |
 | 06. Change scanner | Task 2.1 | Explicit scheduled/CLI job, normalized snapshots, field-level diff records, scan status and failure handling. | Baseline creates no alert events. A fixture edit records old/new values once. Repeat scans create no duplicates. Failed/partial fetches do not replace good snapshots. |
 | 07. Alerts and repeatable demo | Task 2.2–2.3 | Profile-relevant seven-day alerts, changed-field UI, isolated fixture-demo command and reset. | Edit a fixture, run the actual scanner, see the affected profile's alert. Unaffected profiles see none; expired events disappear; repeated scans remain quiet. |
 | 08. Deployment and submission | Deliverables, Task 3 | Public frontend/API, durable DB, configured scheduler, smoke checks, final concise README and rehearsal script. | Fresh checkout runs; public URL works in a clean browser; teams survive a service restart; scheduled scans have evidence; repository access is verified for reviewers. |
 
-**Execution now:** slices 01–05, completing Task 1 in stacked PRs for human review. **Feature-complete MVP:** through slice 07. Slice 08 makes it submission-ready. Task 2 implementation remains a subsequent increment.
+**Implemented locally:** slices 01–05, completing Task 1 in stacked PRs for human review. Validation: 35 backend tests, 10 frontend tests, frontend build and live browser checks; see [demo evidence](DEMO.md). **Feature-complete MVP:** through slice 07. Slice 08 makes it submission-ready. Task 2 implementation remains a subsequent increment.
 
 ## Architecture and boundaries
 
@@ -34,11 +34,11 @@ Keep modules small: API handlers coordinate requests; catalogue and scanning mod
 Planned data model:
 
 - `Profile`: immutable ID and normalized, unique username. `DemoSession`: opaque session reference, profile ID and expiry.
-- `Pokemon`: upstream ID, name, type slots, six base stats, sprite reference and normalized snapshot/version. `Type`: effectiveness relationships used by scoring.
+- `ResourceCache` (implemented): keyed JSON snapshots for the complete index, Pokémon details and type relationships. Pokémon payloads include upstream/species IDs, name, type slots, six base stats and sprite reference. A future scanner updates these snapshots and records changes.
 - `Team`: ID, profile ID and name. `TeamMember`: team ID, explicit position and Pokémon ID. Replace membership atomically; preserve order across reads.
 - `ChangeEvent`: resource, changed field, old/new values and UTC detection time. `ScanRun`: start/end/status and useful counts. Derive relevance from saved team membership; shared type changes must propagate to affected Pokémon.
 
-Use migrations before adding catalogue/team tables. SQLite works for this low-write, single-instance MVP; use PostgreSQL when hosting requires multiple writers/instances. Confirm a persistent volume before choosing a host, then test restart durability and backup/restore. A serverless ephemeral filesystem does not satisfy persistence.
+Task 1 uses SQLModel `create_all` for additive initial tables; it does not migrate existing columns. Introduce explicit versioned migrations before incompatible schema changes. This keeps the first slices small while retaining existing profile data. SQLite works for this low-write, single-instance MVP; use PostgreSQL when hosting requires multiple writers/instances. Confirm a persistent volume before choosing a host, then test restart durability and backup/restore. A serverless ephemeral filesystem does not satisfy persistence.
 
 ## Decisions to resolve on the relevant PR
 
@@ -54,11 +54,11 @@ Use migrations before adding catalogue/team tables. SQLite works for this low-wr
 
 Holocene already approved username-only entry with a production transition plan and preferred difficulty-based interesting matchups. Shiv approved the username policy, heuristic labels instead of calibrated win probabilities, and no playable battle simulator. These are settled direction, not new approval requests. Scoring details remain provisional.
 
-## Matchup evaluation before implementation
+## Matchup evaluation and review
 
 Write down the score, its units and its limitations. Check attack/defense direction, dual-type multiplication, immunity, normalization and tie-breaking with hand-worked examples. Define difficulty relative to the player's team. Verify ordered difficulty using the same candidate pool and score; if a band has no suitable candidate, return the closest attainable result with an explanation. Avoid silently claiming an exact difficulty guarantee.
 
-Keep generation bounded in time. Record the selected seed/model version for reproducibility. Review at least a single-type team, a mixed team and a team with a shared weakness. Present one weakness the opponent retains, so explanations demonstrate tradeoffs rather than a black-box score.
+Keep the candidate pool and upstream request concurrency bounded. Record the model version for reproducibility. The current deterministic model uses no random seed. Single-type, mixed and shared-weakness examples are recorded in [MATCHUPS.md](MATCHUPS.md); review their game feel, not just their numeric ordering. Explanations show the strongest and weakest relative matchups, which need not be an actual vulnerability when all candidates favor one side.
 
 ## Scanner correctness and demo design
 
@@ -76,7 +76,7 @@ Use an isolated demo database and fixed before/after fixtures through the produc
 - **Browser:** username entry, team CRUD/reorder, reload persistence, difficulty selection, alert demo, keyboard controls and narrow viewport. Use real backend integration in the final end-to-end flow.
 - **Release:** clean setup, migration, tests and frontend build; production smoke and restart check; private-repo reviewer access; no secrets or local databases committed.
 
-CI runs backend tests, frontend interaction tests and the production build on PRs. Add the final browser flow when the team builder exists. Report executed checks separately from planned checks.
+CI runs backend tests, frontend interaction tests and the production build on PRs. The Task 1 browser flow was checked manually against the real backend; a CI browser suite remains future work. Report executed checks separately from planned checks.
 
 ## Deadline and scope control
 
