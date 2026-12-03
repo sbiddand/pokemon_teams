@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, update
+from sqlalchemy import func, or_, update
 from sqlmodel import select
 
 from .db import Database
@@ -32,7 +32,7 @@ def alerts(profile: CurrentProfile, db: Database):
         ChangeEvent.detected_at >= now - WINDOW_SECONDS,
         ChangeEvent.detected_at <= now,
         ChangeEvent.id > profile.alerts_seen_through,
-        ChangeEvent.field.in_(ALERT_FIELDS),
+        or_(ChangeEvent.field.in_(ALERT_FIELDS), ChangeEvent.field.startswith('type_chart.', autoescape=True)),
     ).order_by(ChangeEvent.id)).all()
     if not records:
         return empty

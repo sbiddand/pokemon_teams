@@ -34,6 +34,13 @@ class Pokemon(SQLModel, table=True):
     sprite: str | None = None
 
 
+class TypeChart(SQLModel, table=True):
+    """One outgoing multiplier row per standard type, refreshed by sync."""
+
+    name: str = Field(primary_key=True)
+    damage_to: dict[str, float] = Field(sa_column=Column(JSON, nullable=False))
+
+
 class ChangeEvent(SQLModel, table=True):
     """Global, monotonically numbered log of changes found by sync."""
 

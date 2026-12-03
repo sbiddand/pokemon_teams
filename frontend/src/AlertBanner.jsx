@@ -15,6 +15,15 @@ const title = (value) =>
   value.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 const valueText = (value) =>
   Array.isArray(value) ? value.map(title).join("/") : String(value);
+const fieldName = (field) => {
+  if (field.startsWith("type_chart.")) {
+    const [, attack, defender] = field.split(".");
+    return `${title(attack)} → ${title(defender)} effectiveness`;
+  }
+  return FIELD_NAMES[field] || field;
+};
+const changeValue = (field, value) =>
+  field.startsWith("type_chart.") ? `${value}×` : valueText(value);
 
 function teamNames(teams) {
   if (teams.length === 1) return teams[0].name;
@@ -108,8 +117,8 @@ export default function AlertBanner({ request, onSessionExpired }) {
                   <ul>
                     {pokemon.changes.map((change, index) => (
                       <li key={index}>
-                        {FIELD_NAMES[change.field] || change.field}{" "}
-                        {valueText(change.old)} → {valueText(change.new)}
+                        {fieldName(change.field)}{" "}
+                        {changeValue(change.field, change.old)} → {changeValue(change.field, change.new)}
                       </li>
                     ))}
                   </ul>

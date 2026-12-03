@@ -37,6 +37,14 @@ function Harness() {
   return <AlertBanner request={request} onSessionExpired={vi.fn()} />;
 }
 
+it("labels type-chart changes with attack direction and multipliers", async () => {
+  const changed = structuredClone(summary);
+  changed.teams[0].pokemon[0].changes = [{ field: "type_chart.fire.water", old: 0.5, new: 2 }];
+  api.mockResolvedValue(changed);
+  render(<Harness />);
+  expect(await screen.findByText("Fire → Water effectiveness 0.5× → 2×")).toBeInTheDocument();
+});
+
 it("shows one summary, the local detection time and expandable changes", async () => {
   api.mockResolvedValue(summary);
   render(<Harness />);

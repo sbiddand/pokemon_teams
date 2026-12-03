@@ -6,7 +6,7 @@ Implemented from Shiv's final brief on top of main after PR #7. The independent 
 
 - The existing sync remains the only PokéAPI client. No startup timer, background queue, demo endpoint or demo button.
 - `Pokemon` is the baseline; `ChangeEvent` is the global field-level log. No snapshot, notification or dismissal table.
-- Every consumed field is recorded: `name`, `types`, six `stats.*` fields, `species_id`, and `sprite` URL. Shiv confirmed only stats/types/name trigger alerts. Image bytes at unchanged URLs are not compared. Type relationships must join this pipeline when counter-team integration adds them.
+- Every consumed Pokémon field is recorded: `name`, `types`, six `stats.*` fields, `species_id`, and `sprite` URL. Shiv confirmed stats/types/name trigger alerts. Type-effectiveness changes now join the same pipeline for affected attacking/defending Pokémon, as required when counter-team data was introduced; see [type data](TYPE_DATA.md). Image bytes at unchanged URLs are not compared.
 - One banner per profile, grouped by current teams. A Pokémon shared by two teams appears in each; the headline counts distinct Pokémon.
 - `Profile.alerts_seen_through` is the sole dismissal state. There is no user-facing alert history or history endpoint.
 - Shiv clarified in #14 review that rewind is a general maintenance feature. It lives in `app.rewind` with its own tests and [command reference](DEVELOPMENT.md#catalogue-maintenance). The demonstration below is one use of that command.

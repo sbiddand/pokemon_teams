@@ -1,6 +1,7 @@
 import httpx
 
 from app.sync import API_URL, STATS
+from app.type_chart import TYPES
 
 # Synthetic fixture values, not a claim about current PokéAPI data.
 ROSTER = {
@@ -18,6 +19,28 @@ ROSTER = {
 PAGE_SIZE = 4  # Small pages so every sync exercises pagination.
 
 
+RELATIONS = {
+    'fire': (['grass','ice','bug','steel'], ['fire','water','rock','dragon'], []),
+    'water': (['fire','ground','rock'], ['water','grass','dragon'], []),
+    'grass': (['water','ground','rock'], ['fire','grass','poison','flying','bug','dragon','steel'], []),
+    'electric': (['water','flying'], ['electric','grass','dragon'], ['ground']),
+    'normal': ([], ['rock','steel'], ['ghost']),
+    'ground': (['fire','electric','poison','rock','steel'], ['grass','bug'], ['flying']),
+    'flying': (['grass','fighting','bug'], ['electric','rock','steel'], []),
+    'rock': (['fire','ice','flying','bug'], ['fighting','ground','steel'], []),
+    'poison': (['grass','fairy'], ['poison','ground','rock','ghost'], ['steel']),
+    'psychic': (['fighting','poison'], ['psychic','steel'], ['dark']),
+    'ice': (['grass','ground','flying','dragon'], ['fire','water','ice','steel'], []),
+    'fighting': (['normal','ice','rock','dark','steel'], ['poison','flying','psychic','bug','fairy'], ['ghost']),
+    'bug': (['grass','psychic','dark'], ['fire','fighting','poison','flying','ghost','steel','fairy'], []),
+    'ghost': (['psychic','ghost'], ['dark'], ['normal']),
+    'dragon': (['dragon'], ['steel'], ['fairy']),
+    'dark': (['psychic','ghost'], ['fighting','dark','fairy'], []),
+    'steel': (['ice','rock','fairy'], ['fire','water','electric','steel'], []),
+    'fairy': (['fighting','dragon','dark'], ['fire','poison','steel'], []),
+}
+
+
 def pokemon_payload(pokemon_id, roster=ROSTER, overrides=None):
     name, types, value, species_id = roster[pokemon_id]
     changes = overrides or {}
@@ -30,13 +53,25 @@ def pokemon_payload(pokemon_id, roster=ROSTER, overrides=None):
             "sprites": {"front_default": changes.get("sprite")}}
 
 
-def mock_client(requests=None, roster=ROSTER, failing=(), overrides=None):
+def mock_client(requests=None, roster=ROSTER, failing=(), overrides=None, type_overrides=None, failing_types=()):
     """A PokéAPI stand-in. IDs in `failing` return 503 for their detail request."""
     requests = [] if requests is None else requests
 
     def handle(request):
         requests.append(str(request.url))
         last = request.url.path.rstrip("/").split("/")[-1]
+        if request.url.path.rstrip('/').split('/')[-2] == 'type':
+            if last in failing_types:
+                return httpx.Response(503)
+            if last not in TYPES:
+                return httpx.Response(404)
+            damage = dict.fromkeys(TYPES, 1.0)
+            for names, value in zip(RELATIONS[last], [2.0, 0.5, 0.0]):
+                damage.update(dict.fromkeys(names, value))
+            damage.update((type_overrides or {}).get(last, {}))
+            return httpx.Response(200, json={'name': last, 'damage_relations': {
+                key: [{'name': kind} for kind, value in damage.items() if value == multiplier]
+                for key, multiplier in [('double_damage_to', 2.0), ('half_damage_to', 0.5), ('no_damage_to', 0.0)]}})
         if last == "pokemon":
             offset = int(request.url.params.get("offset", 0))
             ids = list(roster)[offset:offset + PAGE_SIZE]
