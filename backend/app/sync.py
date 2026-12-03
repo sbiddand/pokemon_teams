@@ -18,6 +18,7 @@ from sqlalchemy import text
 
 from .db import DEFAULT_DATABASE_URL, make_engine
 from .models import ChangeEvent, Pokemon
+from .type_chart import TYPES, parse_type, save_chart
 
 API_URL = "https://pokeapi.co/api/v2/"
 STATS = ("hp", "attack", "defense", "special-attack", "special-defense", "speed")
@@ -67,6 +68,8 @@ class SyncResult:
     changed: int
     changes: list[dict]
     failed: list[int | str]
+    types_fetched: int = 0
+    types_changed: int = 0
 
     @property
     def events(self):
@@ -74,13 +77,16 @@ class SyncResult:
 
 
 def sync(engine, client: httpx.Client, workers: int = 8, *,
-         names: list[str] | None = None, now: int | None = None) -> SyncResult:
+         names: list[str] | None = None, now: int | None = None, types_only: bool = False) -> SyncResult:
     """Fetch first, then compare and save against the latest committed baseline.
 
     If the index cannot be read, nothing is written. A Pokémon whose detail
     fails keeps its previous row, so a bad run never removes good data.
     """
-    targets = list(dict.fromkeys(name.strip().lower() for name in names)) if names is not None else fetch_index(client)
+    if types_only and names is not None:
+        raise ValueError('Choose either Pokémon names or types-only sync.')
+    targets = [] if types_only else (list(dict.fromkeys(name.strip().lower() for name in names))
+                                    if names is not None else fetch_index(client))
     if names is not None and any(not re.fullmatch(r"[a-z0-9-]+", name) for name in targets):
         raise ValueError("Use Pokémon names such as pikachu or charizard-mega-x.")
 
@@ -95,11 +101,22 @@ def sync(engine, client: httpx.Client, workers: int = 8, *,
 
     with ThreadPoolExecutor(workers) as pool:
         results = dict(zip(targets, pool.map(load, targets)))
+        def load_type(name):
+            try:
+                return parse_type(get_json(client, f'type/{name}/'), name)
+            except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
+                return None
+        type_results = dict(zip(TYPES, pool.map(load_type, TYPES))) if names is None else {}
+    type_failed = [f'type/{name}' for name, row in type_results.items() if row is None]
     changes, changed = [], set()
     with Session(engine) as db:
         # Lock before reading the baseline. Fetches never hold the SQLite write lock.
         db.exec(text("BEGIN IMMEDIATE"))
         found_at = int(time.time()) if now is None else now
+        # Publish a complete chart together; a partial fetch keeps the last good chart.
+        types_changed = 0
+        if type_results and not type_failed:
+            types_changed, changes = save_chart(db, type_results.values(), found_at)
         for pokemon in filter(None, results.values()):
             previous = db.get(Pokemon, pokemon.id)
             if previous is not None:
@@ -114,20 +131,24 @@ def sync(engine, client: httpx.Client, workers: int = 8, *,
             db.merge(pokemon)
         db.commit()
     failed = [target for target, pokemon in results.items() if pokemon is None]
-    return SyncResult(len(results) - len(failed), len(changed), changes, failed)
+    return SyncResult(len(results) - len(failed), len(changed), changes, failed + type_failed,
+                      len(type_results) - len(type_failed), types_changed)
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pokemon", nargs="+", metavar="NAME", help="Sync only these names; skip the index")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pokemon", nargs="+", metavar="NAME", help="Sync only these names; skip the index and type chart")
+    mode.add_argument("--types-only", action="store_true", help="Refresh just the standard type chart")
     args = parser.parse_args(argv)
     engine = make_engine(os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
     try:
         SQLModel.metadata.create_all(engine)
         with httpx.Client(base_url=API_URL, timeout=15, follow_redirects=True) as client:
-            result = sync(engine, client, names=args.pokemon)
+            result = sync(engine, client, names=args.pokemon, types_only=args.types_only)
         print(f"Sync finished. Pokémon fetched: {result.fetched}; Pokémon changed: {result.changed}; "
               f"events recorded: {result.events}; failed IDs/names: {result.failed or 'none'}")
+        print(f"Type rows fetched: {result.types_fetched}; type rows changed: {result.types_changed}")
         for change in result.changes:
             print(f"{change['pokemon']} {change['field']}: "
                   f"{json.dumps(change['old'])} → {json.dumps(change['new'])}")

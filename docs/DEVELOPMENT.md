@@ -42,6 +42,8 @@ After a frontend build, restart FastAPI to serve the compiled app and API togeth
 
 `python -m app.sync` is the only code that calls PokéAPI. It reads the full Pokémon index, fetches every detail with bounded concurrency and upserts the `pokemon` table. Request handlers only read the database, so browsing keeps working when PokéAPI is down.
 
+Full sync also refreshes the 18 standard type-effectiveness rows. For an existing catalogue, run `python -m app.sync --types-only` once to add/populate the new `TypeChart` table without resetting teams or profiles. Targeted `--pokemon` runs skip the chart. [Type storage and change propagation](TYPE_DATA.md).
+
 - If the index cannot be read, nothing is written.
 - A Pokémon whose detail request fails keeps its previous row; the command lists failed IDs and exits non-zero.
 - `GET /api/health` reports the number of synced Pokémon; `0` means the sync has not run.
