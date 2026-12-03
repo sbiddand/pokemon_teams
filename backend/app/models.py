@@ -1,4 +1,5 @@
 import time
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import JSON, Column
@@ -30,6 +31,18 @@ class Pokemon(SQLModel, table=True):
     types: list[str] = Field(sa_column=Column(JSON, nullable=False))
     stats: dict[str, int] = Field(sa_column=Column(JSON, nullable=False))
     sprite: str | None = None
+
+
+class ChangeEvent(SQLModel, table=True):
+    """Global, monotonically numbered log of changes found by sync."""
+
+    __table_args__ = {"sqlite_autoincrement": True}
+    id: int | None = Field(default=None, primary_key=True)
+    pokemon_id: int = Field(foreign_key="pokemon.id", index=True)
+    field: str
+    old_value: Any = Field(sa_column=Column(JSON))
+    new_value: Any = Field(sa_column=Column(JSON))
+    detected_at: int = Field(index=True)
 
 
 class Team(SQLModel, table=True):

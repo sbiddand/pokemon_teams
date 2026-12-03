@@ -4,15 +4,20 @@ Run before first use and then on a schedule:  python -m app.sync
 This is the only code that calls PokéAPI. Request handlers read the database.
 """
 import os
+import argparse
+import json
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 
 import httpx
 from sqlmodel import Session, SQLModel
+from sqlalchemy import text
 
 from .db import DEFAULT_DATABASE_URL, make_engine
-from .models import Pokemon
+from .models import ChangeEvent, Pokemon
 
 API_URL = "https://pokeapi.co/api/v2/"
 STATS = ("hp", "attack", "defense", "special-attack", "special-defense", "speed")
@@ -49,36 +54,89 @@ def parse(raw: dict) -> Pokemon:
     )
 
 
-def sync(engine, client: httpx.Client, workers: int = 8) -> list[int]:
-    """Upsert every Pokémon and return the IDs that failed.
+def values(pokemon: Pokemon) -> dict:
+    """Only consumed values; dict ordering and upstream metadata do not matter."""
+    return {"name": pokemon.name, "types": pokemon.types,
+            **{f"stats.{name}": pokemon.stats[name] for name in STATS},
+            "species_id": pokemon.species_id, "sprite": pokemon.sprite}
+
+
+@dataclass
+class SyncResult:
+    fetched: int
+    changed: int
+    changes: list[dict]
+    failed: list[int | str]
+
+    @property
+    def events(self):
+        return len(self.changes)
+
+
+def sync(engine, client: httpx.Client, workers: int = 8, *,
+         names: list[str] | None = None, now: int | None = None) -> SyncResult:
+    """Fetch first, then compare and save against the latest committed baseline.
 
     If the index cannot be read, nothing is written. A Pokémon whose detail
     fails keeps its previous row, so a bad run never removes good data.
     """
-    ids = fetch_index(client)
+    targets = list(dict.fromkeys(name.strip().lower() for name in names)) if names is not None else fetch_index(client)
+    if names is not None and any(not re.fullmatch(r"[a-z0-9-]+", name) for name in targets):
+        raise ValueError("Use Pokémon names such as pikachu or charizard-mega-x.")
 
-    def load(pokemon_id):
+    def load(target):
         try:
-            return parse(get_json(client, f"pokemon/{pokemon_id}/"))
+            pokemon = parse(get_json(client, f"pokemon/{target}/"))
+            if isinstance(target, int) and pokemon.id != target:
+                raise ValueError("PokéAPI returned a different Pokémon ID")
+            return pokemon
         except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
             return None
 
     with ThreadPoolExecutor(workers) as pool:
-        results = dict(zip(ids, pool.map(load, ids)))
+        results = dict(zip(targets, pool.map(load, targets)))
+    changes, changed = [], set()
     with Session(engine) as db:
+        # Lock before reading the baseline. Fetches never hold the SQLite write lock.
+        db.exec(text("BEGIN IMMEDIATE"))
+        found_at = int(time.time()) if now is None else now
         for pokemon in filter(None, results.values()):
+            previous = db.get(Pokemon, pokemon.id)
+            if previous is not None:
+                old = values(previous)
+                for field, value in values(pokemon).items():
+                    if old[field] != value:
+                        db.add(ChangeEvent(pokemon_id=pokemon.id, field=field,
+                                           old_value=old[field], new_value=value, detected_at=found_at))
+                        changes.append({"pokemon": pokemon.name, "field": field,
+                                        "old": old[field], "new": value})
+                        changed.add(pokemon.id)
             db.merge(pokemon)
         db.commit()
-    return [pokemon_id for pokemon_id, pokemon in results.items() if pokemon is None]
+    failed = [target for target, pokemon in results.items() if pokemon is None]
+    return SyncResult(len(results) - len(failed), len(changed), changes, failed)
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pokemon", nargs="+", metavar="NAME", help="Sync only these names; skip the index")
+    args = parser.parse_args(argv)
     engine = make_engine(os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
-    SQLModel.metadata.create_all(engine)
-    with httpx.Client(base_url=API_URL, timeout=15, follow_redirects=True) as client:
-        failed = sync(engine, client)
-    print(f"Sync finished. Failed: {failed or 'none'}")
-    return 1 if failed else 0
+    try:
+        SQLModel.metadata.create_all(engine)
+        with httpx.Client(base_url=API_URL, timeout=15, follow_redirects=True) as client:
+            result = sync(engine, client, names=args.pokemon)
+        print(f"Sync finished. Pokémon fetched: {result.fetched}; Pokémon changed: {result.changed}; "
+              f"events recorded: {result.events}; failed IDs/names: {result.failed or 'none'}")
+        for change in result.changes:
+            print(f"{change['pokemon']} {change['field']}: "
+                  f"{json.dumps(change['old'])} → {json.dumps(change['new'])}")
+        return 1 if result.failed else 0
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError) as error:
+        print(f"Sync failed before saving: {error}", file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ def database_url(tmp_path):
 @pytest.fixture
 def client(database_url):
     with TestClient(create_app(database_url, secure_cookie=False)) as client:
-        assert sync(client.app.state.engine, mock_client()) == []
+        assert sync(client.app.state.engine, mock_client()).failed == []
         yield client
 
 

@@ -18,17 +18,19 @@ ROSTER = {
 PAGE_SIZE = 4  # Small pages so every sync exercises pagination.
 
 
-def pokemon_payload(pokemon_id, roster=ROSTER):
+def pokemon_payload(pokemon_id, roster=ROSTER, overrides=None):
     name, types, value, species_id = roster[pokemon_id]
+    changes = overrides or {}
+    name, types, species_id = changes.get("name", name), changes.get("types", types), changes.get("species_id", species_id)
     return {"id": pokemon_id, "name": name,
             "species": {"url": f"{API_URL}pokemon-species/{species_id}/"},
             # Reversed slots check that types are ordered by slot, not list position.
             "types": [{"slot": slot + 1, "type": {"name": kind}} for slot, kind in reversed(list(enumerate(types)))],
-            "stats": [{"stat": {"name": name}, "base_stat": value} for name in STATS],
-            "sprites": {"front_default": None}}
+            "stats": [{"stat": {"name": name}, "base_stat": changes.get(f"stats.{name}", value)} for name in STATS],
+            "sprites": {"front_default": changes.get("sprite")}}
 
 
-def mock_client(requests=None, roster=ROSTER, failing=()):
+def mock_client(requests=None, roster=ROSTER, failing=(), overrides=None):
     """A PokéAPI stand-in. IDs in `failing` return 503 for their detail request."""
     requests = [] if requests is None else requests
 
@@ -43,8 +45,9 @@ def mock_client(requests=None, roster=ROSTER, failing=()):
                 "count": len(roster),
                 "next": f"{API_URL}pokemon?offset={offset + PAGE_SIZE}&limit={PAGE_SIZE}" if more else None,
                 "results": [{"name": roster[pid][0], "url": f"{API_URL}pokemon/{pid}/"} for pid in ids]})
-        if last.isdigit() and int(last) in roster and int(last) not in failing:
-            return httpx.Response(200, json=pokemon_payload(int(last), roster))
-        return httpx.Response(503 if last.isdigit() and int(last) in failing else 404)
+        pokemon_id = int(last) if last.isdigit() else next((pid for pid, row in roster.items() if row[0] == last), None)
+        if pokemon_id in roster and pokemon_id not in failing:
+            return httpx.Response(200, json=pokemon_payload(pokemon_id, roster, (overrides or {}).get(pokemon_id)))
+        return httpx.Response(503 if pokemon_id in failing else 404)
 
     return httpx.Client(base_url=API_URL, transport=httpx.MockTransport(handle))
