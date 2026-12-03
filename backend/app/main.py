@@ -2,50 +2,42 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from sqlmodel import SQLModel, text
+from sqlalchemy import func
+from sqlmodel import SQLModel, select
 
-from .db import get_db, make_engine
+from .catalog import router as catalog_router
+from .db import DEFAULT_DATABASE_URL, Database, make_engine
 from .identity import router as identity_router
-from .catalog import Catalog, UpstreamUnavailable, router as catalog_router
+from .models import Pokemon
 from .teams import router as teams_router
 from .matchups import router as matchups_router
 
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
-def create_app(database_url: str | None = None, *, secure_cookie: bool | None = None):
-    engine = make_engine(database_url or os.getenv("DATABASE_URL", "sqlite:///./data/pokemon.db"))
+
+def create_app(database_url: str | None = None, *, secure_cookie: bool | None = None) -> FastAPI:
+    """Build the app. Serve it with: uvicorn --factory app.main:create_app"""
+    engine = make_engine(database_url or os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
 
     @asynccontextmanager
     async def lifespan(app):
         SQLModel.metadata.create_all(engine)
         yield
-        app.state.catalog.close()
         engine.dispose()
 
     app = FastAPI(title="Pokémon Team Builder", lifespan=lifespan)
     app.state.engine = engine
-    app.state.catalog = Catalog(engine)
-    app.state.secure_cookie = secure_cookie if secure_cookie is not None else os.getenv("COOKIE_SECURE") == "1"
-    app.include_router(identity_router)
-    app.include_router(catalog_router)
-    app.include_router(teams_router)
-    app.include_router(matchups_router)
-
-    @app.exception_handler(UpstreamUnavailable)
-    async def upstream_error(request: Request, error: UpstreamUnavailable):
-        return JSONResponse(status_code=502, content={"detail": str(error)})
+    app.state.secure_cookie = os.getenv("COOKIE_SECURE") == "1" if secure_cookie is None else secure_cookie
+    for router in (identity_router, catalog_router, teams_router):
+        app.include_router(router)
 
     @app.get("/api/health")
-    def health(db=Depends(get_db)):
-        db.exec(text("SELECT 1"))
-        return {"status": "ok"}
+    def health(db: Database):
+        # A count of 0 means the catalogue has not been synced yet.
+        return {"status": "ok", "pokemon": db.exec(select(func.count()).select_from(Pokemon)).one()}
 
-    frontend = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-    if frontend.is_dir():
-        app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
+    if FRONTEND.is_dir():
+        app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
     return app
-
-
-app = create_app()

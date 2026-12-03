@@ -1,57 +1,36 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "./api.js";
+import { useApi } from "./useApi.js";
 import Workspace from "./Workspace.jsx";
 
 export default function App() {
-  const [profile, setProfile] = useState(null);
+  const me = useApi("/me");
+  const profile = me.error ? null : me.data;
   const [username, setUsername] = useState("");
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const unavailable = me.error && me.error.status !== 401;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    api("/me", { signal: controller.signal })
-      .then(setProfile)
-      .catch((error) => {
-        if (error.name !== "AbortError" && error.status !== 401)
-          setError("The arena is unavailable. Please try again.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
-
-  async function enter(event) {
-    event.preventDefault();
+  async function run(request) {
     setBusy(true);
     setError("");
     try {
-      setProfile(
-        await api("/session", {
-          method: "POST",
-          body: JSON.stringify({ username }),
-        }),
-      );
+      await request();
+      me.reload();
     } catch (error) {
       setError(error.message);
     } finally {
       setBusy(false);
     }
   }
-
-  async function leave() {
-    setBusy(true);
-    setError("");
-    try {
-      await api("/session", { method: "DELETE" });
-      setProfile(null);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setBusy(false);
-    }
+  function enter(event) {
+    event.preventDefault();
+    run(() =>
+      api("/session", { method: "POST", body: JSON.stringify({ username }) }),
+    );
+  }
+  function leave() {
+    run(() => api("/session", { method: "DELETE" }));
   }
 
   return (
@@ -66,17 +45,17 @@ export default function App() {
           </button>
         )}
       </header>
-      {error && (
+      {(error || unavailable) && (
         <p className="error global-error" role="alert">
-          {error}
+          {error || "The arena is unavailable. Please try again."}
         </p>
       )}
-      {loading ? (
+      {me.loading && !me.data ? (
         <main className="loading" role="status">
           Opening the arena…
         </main>
       ) : profile ? (
-        <Workspace key={profile.id} onSessionExpired={() => setProfile(null)} />
+        <Workspace key={profile.id} onSessionExpired={me.reload} />
       ) : (
         <main className="entry">
           <div className="entry-art" aria-hidden="true">

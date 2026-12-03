@@ -6,9 +6,10 @@ Browse Pokémon with names, types, six base stats and sprites; create, rename, d
 
 ## Stack and tradeoffs
 
-- **Python + FastAPI:** validated APIs and a pure, testable scoring module; server-enforced team rules and ownership checks.
-- **React (JavaScript) + Vite:** interactive character selection in a client-rendered app; server rendering adds little here. [React guidance](https://react.dev/learn/build-a-react-app-from-scratch).
-- **SQLite via SQLModel:** low setup cost for profiles, ordered teams and cached PokéAPI snapshots. Deploy one backend with durable storage and backups; move to PostgreSQL for multiple instances or sustained concurrent writes. [SQLite tradeoffs](https://www.sqlite.org/whentouse.html).
+- **Python + FastAPI:** testable scoring/scanning modules behind a validated API; backend-enforced team constraints and persistence.
+- **React (JavaScript) + Vite:** interactive roster selection and animation in a client-rendered app. Server rendering is unnecessary for this prototype. [React guidance](https://react.dev/learn/build-a-react-app-from-scratch).
+- **Catalogue sync:** a CLI job (`python -m app.sync`) copies the PokéAPI fields the app uses into SQLite. Requests never call PokéAPI, so browsing, team validation and future matchup scoring read one local table, and the Task 2 scanner extends the same job.
+- **SQLite via SQLModel:** minimal-setup relational storage for profiles, teams, ordered members, snapshots, and changes. Deploy one backend instance with durable disk storage and backups. SQLite serializes writes; consider PostgreSQL for multiple instances or sustained concurrent writes. [FastAPI database guide](https://fastapi.tiangolo.com/tutorial/sql-databases/), [SQLite tradeoffs](https://www.sqlite.org/whentouse.html).
 
 ## Experience: choose your fighters
 

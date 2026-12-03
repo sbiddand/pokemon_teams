@@ -9,7 +9,8 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+python -m app.sync    # copy the PokéAPI catalogue into the database (a minute or two)
+python -m uvicorn --factory app.main:create_app --reload --host 127.0.0.1 --port 8000
 ```
 
 In a second terminal:
@@ -37,10 +38,20 @@ pnpm build
 
 After a frontend build, restart FastAPI to serve the compiled app and API together at http://127.0.0.1:8000. This is a locally usable production build, not a public deployment.
 
+## Catalogue sync
+
+`python -m app.sync` is the only code that calls PokéAPI. It reads the full Pokémon index, fetches every detail with bounded concurrency and upserts the `pokemon` table. Request handlers only read the database, so browsing keeps working when PokéAPI is down.
+
+- If the index cannot be read, nothing is written.
+- A Pokémon whose detail request fails keeps its previous row; the command lists failed IDs and exits non-zero.
+- `GET /api/health` reports the number of synced Pokémon; `0` means the sync has not run.
+
+Run it once before first use and then on a schedule. The Task 2 change scanner will extend this job with a comparison step.
+
 ## Configuration and data
 
-- `DATABASE_URL`: defaults to `sqlite:///./data/pokemon.db`, relative to the backend working directory. For deployment use an absolute durable path such as `sqlite:////data/pokemon.db`.
-- `COOKIE_SECURE=1`: required when hosting over HTTPS; leave unset for local HTTP. Sessions expire after seven days and are revoked on sign-out. Tokens are stored hashed in SQLite.
-- Current schema is created with SQLModel `create_all` for a new database. This does not migrate existing columns. Introduce explicit migrations before any incompatible schema change; never delete the deployed DB to upgrade it.
+- `DATABASE_URL`: defaults to `sqlite:///./data/pokemon.db`, relative to the backend working directory. For deployment use an absolute durable path such as `sqlite:////data/pokemon.db`. The app and the sync job read the same variable.
+- `COOKIE_SECURE=1`: required when hosting over HTTPS; leave unset for local HTTP. Sessions expire after seven days and are revoked on sign-out; expired sessions are removed when a trainer enters. Tokens are stored hashed in SQLite.
+- The schema is created with SQLModel `create_all`, which does not alter existing tables. Before the first public deployment this is acceptable: after a schema change, delete the local `data/pokemon.db` and run the sync again. Introduce migrations before any schema change to a deployed database.
 
 Profiles are a deliberate demo identity mechanism, not authentication. Entering an existing username opens that same profile. No password or personal data is collected. Production identity and migration constraints are documented in the README.

@@ -16,7 +16,7 @@ Deliver the Holocene case study in independently demonstrable PRs. The MVP is co
 | --- | --- | --- | --- |
 | 01. Plan and decisions | Task 3 | Design README, this plan, review template, AI-use record. | Every requirement maps to a slice; accepted Holocene clarifications are recorded. |
 | 02. Runnable foundation | Task 1 foundation | FastAPI + SQLModel/SQLite, React JS/Vite, username profiles, persistent sessions, health endpoint, setup instructions, CI. | Enter a username; reload and restart the API; return to the same profile; switch profiles. Invalid input fails clearly. Both test suites and production build pass. |
-| 03. Pokémon catalogue | Task 1.1 | PokéAPI adapter, local catalogue cache, paginated responsive grid, search, sprite fallback, loading/error/retry states; additive initial tables. | Browse the complete resource list, including later pages; see names, types and all six base stats. No fixed 151-Pokémon cap. Upstream failure preserves previously cached data. |
+| 03. Pokémon catalogue | Task 1.1 | Catalogue sync job into a local `Pokemon` table, paginated responsive grid, search, sprite fallback, loading/error/retry states. Schema via `create_all` until the first deployed schema change. | Browse the complete resource list, including later pages; see names, types and all six base stats. No fixed 151-Pokémon cap. Upstream failure preserves previously cached data. |
 | 04. Saved team builder | Task 1.2–1.3 | Multiple named teams; add/remove/reorder up to six members; transactional writes; keyboard-accessible reorder and mobile layout. | Create two teams, change order, reload, switch profiles, return, delete one. Backend rejects a seventh member, invalid Pokémon, and another profile's team ID. |
 | 05. Difficulty opponents | Task 1.4, clarified | Pure scoring module, same-size Easy/Medium/Hard opponents, explanations, VS presentation. | Fixed calibration teams yield reproducible results and increasing difficulty; sizes 1–6 work; empty teams produce useful guidance. Clearly distinguish scores from win probabilities. |
 | 06. Change scanner | Task 2.1 | Explicit scheduled/CLI job, normalized snapshots, field-level diff records, scan status and failure handling. | Baseline creates no alert events. A fixture edit records old/new values once. Repeat scans create no duplicates. Failed/partial fetches do not replace good snapshots. |
@@ -29,7 +29,7 @@ Deliver the Holocene case study in independently demonstrable PRs. The MVP is co
 
 React calls a same-origin `/api` interface. During development Vite proxies to FastAPI; deployment should preserve the same-origin contract. Python owns validation, profile scoping, scoring and scan logic. SQLModel persists data in SQLite on a durable disk. A separate scheduled invocation runs the scanner; request-triggered background tasks are not a reliable scheduler.
 
-Keep modules small: API handlers coordinate requests; catalogue and scanning modules own upstream normalization; matchup functions accept data and return scores without database or network access. Add boundaries when the corresponding slice needs them, rather than generating empty layers upfront.
+Keep modules small: API handlers read the database; the sync job is the only PokéAPI client and owns upstream normalization; matchup functions accept data and return scores without database or network access. Add boundaries when the corresponding slice needs them, rather than generating empty layers upfront.
 
 Planned data model:
 
@@ -38,7 +38,7 @@ Planned data model:
 - `Team`: ID, profile ID and name. `TeamMember`: team ID, explicit position and Pokémon ID. Replace membership atomically; preserve order across reads.
 - `ChangeEvent`: resource, changed field, old/new values and UTC detection time. `ScanRun`: start/end/status and useful counts. Derive relevance from saved team membership; shared type changes must propagate to affected Pokémon.
 
-Task 1 uses SQLModel `create_all` for additive initial tables; it does not migrate existing columns. Introduce explicit versioned migrations before incompatible schema changes. This keeps the first slices small while retaining existing profile data. SQLite works for this low-write, single-instance MVP; use PostgreSQL when hosting requires multiple writers/instances. Confirm a persistent volume before choosing a host, then test restart durability and backup/restore. A serverless ephemeral filesystem does not satisfy persistence.
+Use migrations before changing the schema of a deployed database. SQLite works for this low-write, single-instance MVP; use PostgreSQL when hosting requires multiple writers/instances. Confirm a persistent volume before choosing a host, then test restart durability and backup/restore. A serverless ephemeral filesystem does not satisfy persistence.
 
 ## Decisions to resolve on the relevant PR
 

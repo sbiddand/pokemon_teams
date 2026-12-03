@@ -2,7 +2,9 @@ export async function api(path, options = {}) {
   const response = await fetch(`/api${path}`, {
     ...options,
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: options.body
+      ? { "Content-Type": "application/json", ...options.headers }
+      : options.headers,
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));

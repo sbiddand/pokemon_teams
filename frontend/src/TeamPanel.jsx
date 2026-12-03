@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { displayName } from "./PokemonCard.jsx";
 
+// The parent remounts this panel (via `key`) when a different team is
+// selected, so local form state never needs syncing from props.
 export default function TeamPanel({
   teams,
   selected,
@@ -10,12 +12,8 @@ export default function TeamPanel({
   onDelete,
   busy,
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(selected?.name || "");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  useEffect(() => {
-    setName(selected?.name || "");
-    setConfirmDelete(false);
-  }, [selected]);
   function move(index, direction) {
     const pokemon = [...selected.pokemon];
     [pokemon[index], pokemon[index + direction]] = [
@@ -30,55 +28,55 @@ export default function TeamPanel({
         <h2>Your team</h2>
         <span className="team-count">{selected?.pokemon.length || 0} / 6</span>
       </div>
-      {!!teams.length && (
-        <div className="team-picker">
-          <label className="sr-only" htmlFor="team-picker">
-            Select saved team
-          </label>
-          <select
-            id="team-picker"
-            value={selected?.id || ""}
-            onChange={(e) => onSelect(e.target.value)}
-            disabled={busy}
-          >
-            {teams.map((team) => (
-              <option value={team.id} key={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </select>
-          <button
-            className="button subtle"
-            disabled={busy}
-            onClick={() => onCreate(`Team ${teams.length + 1}`)}
-          >
-            New
-          </button>
-        </div>
-      )}
-      <form
-        className="team-name"
-        onSubmit={(event) => {
-          event.preventDefault();
-          selected ? onSave(selected.pokemon, name) : onCreate(name);
-        }}
-      >
-        <label className="sr-only" htmlFor="team-name">
-          Team name
-        </label>
-        <input
-          id="team-name"
-          placeholder="Name your team"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={48}
-          disabled={busy}
-        />
-        <button className="button" disabled={busy || !name.trim()}>
-          {selected ? "Rename" : "Create"}
+      <div className="team-picker">
+        {!!teams.length && (
+          <>
+            <label className="sr-only" htmlFor="team-picker">
+              Select saved team
+            </label>
+            <select
+              id="team-picker"
+              value={selected?.id || ""}
+              onChange={(e) => onSelect(e.target.value)}
+              disabled={busy}
+            >
+              {teams.map((team) => (
+                <option value={team.id} key={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <button className="button subtle" disabled={busy} onClick={onCreate}>
+          New team
         </button>
-      </form>
+      </div>
+      {selected && (
+        <form
+          className="team-name"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave(selected.pokemon, name);
+          }}
+        >
+          <label className="sr-only" htmlFor="team-name">
+            Team name
+          </label>
+          <input
+            id="team-name"
+            placeholder="Name your team"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            maxLength={48}
+            disabled={busy}
+          />
+          <button className="button" disabled={busy || !name.trim()}>
+            Rename
+          </button>
+        </form>
+      )}
       <ol className="team-slots">
         {Array.from({ length: 6 }, (_, index) => {
           const pokemon = selected?.pokemon[index];
@@ -103,14 +101,14 @@ export default function TeamPanel({
                         onClick={() => move(index, -1)}
                         aria-label={`Move ${displayName(pokemon.name)} earlier`}
                       >
-                        Earlier
+                        <span aria-hidden="true">↑</span>
                       </button>
                       <button
                         disabled={busy || index === selected.pokemon.length - 1}
                         onClick={() => move(index, 1)}
                         aria-label={`Move ${displayName(pokemon.name)} later`}
                       >
-                        Later
+                        <span aria-hidden="true">↓</span>
                       </button>
                       <button
                         disabled={busy}

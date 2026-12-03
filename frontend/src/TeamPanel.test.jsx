@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import TeamPanel from "./TeamPanel.jsx";
-import PokemonCard from "./PokemonCard.jsx";
 
 const squirtle = {
   id: 7,
@@ -22,7 +21,6 @@ const charizard = { ...squirtle, id: 6, species_id: 6, name: "charizard" };
 const selected = {
   id: "one",
   name: "Starters",
-  revision: 1,
   pokemon: [squirtle, charizard],
 };
 
@@ -48,13 +46,14 @@ it("requires a deliberate delete confirmation", () => {
   expect(remove).toHaveBeenCalledOnce();
 });
 
-it("prevents adding a species already in the roster", () => {
-  const add = vi.fn();
-  render(<PokemonCard pokemon={squirtle} onAdd={add} alreadySelected />);
-  const button = screen.getByRole("button", {
-    name: "squirtle already on team",
+it("keeps a typed name when the roster changes", () => {
+  const { rerender } = render(
+    <TeamPanel teams={[selected]} selected={selected} onSave={vi.fn()} />,
+  );
+  fireEvent.change(screen.getByLabelText("Team name"), {
+    target: { value: "Water squad" },
   });
-  expect(button).toBeDisabled();
-  fireEvent.click(button);
-  expect(add).not.toHaveBeenCalled();
+  const saved = { ...selected, pokemon: [squirtle] };
+  rerender(<TeamPanel teams={[saved]} selected={saved} onSave={vi.fn()} />);
+  expect(screen.getByLabelText("Team name")).toHaveValue("Water squad");
 });

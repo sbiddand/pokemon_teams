@@ -2,6 +2,8 @@
 
 Keep this record factual as work progresses. A generated implementation is not evidence of human review.
 
+Arrow controls: Codex replaced Earlier/Later with accessible ↑/↓ icons at Shiv’s request and ran all 14 frontend tests. This independent UI PR awaits human review.
+
 | Stage | Assistance | Human input / review status |
 | --- | --- | --- |
 | Design | Codex read the supplied brief, researched documentation, and drafted the README. | Shiv selected the stack direction and fighting-game UX; supplied Sazid's username and difficulty clarifications. |
@@ -10,6 +12,8 @@ Keep this record factual as work progresses. A generated implementation is not e
 | Species uniqueness | AI initially proposed allowing duplicate Pokémon because the brief did not prohibit them. | Shiv challenged the gameplay assumption and **overrode the AI's default**: one Pokémon per species per team, including alternate forms. Different evolutions remain distinct; opposing teams may share species. |
 | Confirmed scope | Codex proposed case-insensitive 3–24-character usernames, heuristic difficulty labels and no playable battle simulator. | Shiv approved the username policy, heuristic labels and no-simulator scope. Scoring details and weights still need review. |
 | Task 1 catalogue and teams | Codex implemented caching, roster browsing, team CRUD/reordering, species validation and tests. | Shiv explicitly overrode the initial AI duplicate policy; code review remains pending. |
-| Task 1 opponents and validation | Codex implemented the bounded candidate sampler, 60/30/10 scoring, difficulty selection, explanations and save flow; ran automated tests, production build and live browser checks. | Exact weights, sampling, balance threshold and example matchups are AI-proposed defaults awaiting Shiv's PR review. Approval of heuristic labels does not imply approval of this formula. |
+| Review and simplification | Claude reviewed the codebase, replaced request-time PokéAPI fetching with a sync job and `Pokemon` table, removed revision checks, added a `useApi` hook, fixed the rename and naming bugs and added tests. | Shiv requested the review and approved the simplifications; PR review pending. |
+
+Task 2 change detection: Codex implemented the global field-level change log, full/targeted sync, transactional comparisons and tests from Shiv's final brief. Shiv selected the single sync job and CLI rewind demo; human code review remains pending.
 
 Record implementation and testing assistance in the relevant PR and update this file when that slice is ready. Do not claim independent authorship or completed human review unless it occurred.
