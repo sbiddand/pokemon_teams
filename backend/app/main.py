@@ -13,6 +13,7 @@ from .db import DEFAULT_DATABASE_URL, Database, make_engine
 from .identity import router as identity_router
 from .models import Pokemon
 from .teams import router as teams_router
+from .matchups import router as matchups_router
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
@@ -30,7 +31,7 @@ def create_app(database_url: str | None = None, *, secure_cookie: bool | None = 
     app = FastAPI(title="Pokémon Team Builder", lifespan=lifespan)
     app.state.engine = engine
     app.state.secure_cookie = os.getenv("COOKIE_SECURE") == "1" if secure_cookie is None else secure_cookie
-    for router in (identity_router, catalog_router, teams_router, alerts_router):
+    for router in (identity_router, catalog_router, teams_router, alerts_router, matchups_router):
         app.include_router(router)
 
     @app.get("/api/health")

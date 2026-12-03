@@ -787,3 +787,113 @@ h2 {
     padding: 18px;
   }
 }
+
+.opponent-panel {
+  background: #221f2a;
+  border: 1px solid #4c3d54;
+  border-radius: 10px;
+  padding: 20px;
+  margin-top: 20px;
+}
+.opponent-panel .eyebrow {
+  color: #f4a3b6;
+  font-size: 0.8rem;
+}
+.opponent-panel h2 {
+  font-size: 2rem;
+}
+.opponent-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 20px 0 0;
+}
+.opponent-panel legend {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.difficulty-options {
+  display: flex;
+  background: #15151e;
+  border: 1px solid #45404f;
+  border-radius: 6px;
+  padding: 4px;
+  gap: 4px;
+}
+.difficulty-options button {
+  flex: 1;
+  border: 0;
+  background: none;
+  color: #d3ccda;
+  border-radius: 4px;
+  min-height: 40px;
+  text-transform: capitalize;
+}
+.difficulty-options .selected {
+  background: #f0a4b8;
+  color: #22131b;
+  font-weight: 700;
+}
+.generate-button {
+  width: 100%;
+}
+.versus {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: "Barlow Condensed", Impact, sans-serif;
+  font-size: 4rem;
+  font-weight: 800;
+  font-style: italic;
+  color: #ff8d9e;
+  margin-top: 24px;
+  border-top: 1px solid #57414b;
+  padding-top: 14px;
+}
+.versus span {
+  font-size: 1.3rem;
+  font-style: normal;
+  color: #f5d6dc;
+  max-width: 100px;
+}
+.assessment {
+  font-weight: 700;
+}
+.opponent-result ol {
+  list-style: none;
+  padding: 0;
+}
+.opponent-result li {
+  display: flex;
+  gap: 6px;
+  border-top: 1px solid #4b3b48;
+  padding: 12px 0;
+  align-items: start;
+}
+.opponent-result li img {
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.opponent-result li strong {
+  text-transform: capitalize;
+}
+.opponent-result li p {
+  font-size: 0.85rem;
+  color: #c7bfce;
+  line-height: 1.4;
+  margin: 6px 0;
+}
+.opponent-result > button {
+  width: 100%;
+  margin-bottom: 16px;
+}
+.opponent-result details {
+  font-size: 0.85rem;
+  color: #bcb4c4;
+  line-height: 1.5;
+}
+.opponent-result summary {
+  cursor: pointer;
+  color: #ddd0e5;
+  min-height: 30px;
+}
