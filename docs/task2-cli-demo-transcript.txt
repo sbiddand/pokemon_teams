@@ -3,6 +3,11 @@ Captured 2026-12-03 against the running local app and real PokéAPI.
 CLI stdout is verbatim; API responses are formatted summaries with assertions.
 This is a paced terminal replay, not a browser screen recording.
 
+Historical capture: the rewind command has since moved from app.demo to app.rewind
+as a general catalogue maintenance feature. For current use, run:
+python -m app.rewind pikachu:speed=80 squirtle:attack=40
+The original captured commands and output below are preserved unchanged.
+
 2026-12-03T20:18:01.681556+00:00
 $ python -m app.sync --pokemon pikachu squirtle geodude
 Sync finished. Pokémon fetched: 3; Pokémon changed: 0; events recorded: 0; failed IDs/names: none

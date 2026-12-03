@@ -1,6 +1,6 @@
-# Task 2: change detection, alerts and CLI demo
+# Task 2: change detection, alerts and catalogue maintenance
 
-Implemented from Shiv's final brief on top of main after PR #7. The independent arrow-control PR changes Earlier/Later to accessible ↑/↓ icons. Change detection is in #9, the alerts API in #10, the banner in #11, and CLI/demo/schedule in the final slice. #10/#11 were merged into parent feature branches after those parents had already merged; #13 integrates them onto main while preserving #8. The integration and final slice both target main. Merge #13 first to keep the final slice's review focused.
+Implemented from Shiv's final brief on top of main after PR #7. The independent arrow-control PR changes Earlier/Later to accessible ↑/↓ icons. Change detection is in #9, the alerts API in #10, the banner in #11, and maintenance CLI/schedule/evidence in #14. #10/#11 were merged into parent feature branches after those parents had already merged; #13 brought them onto main while preserving #8. #14 also targets main.
 
 ## Decisions and data flow
 
@@ -9,6 +9,7 @@ Implemented from Shiv's final brief on top of main after PR #7. The independent 
 - Every consumed field is recorded: `name`, `types`, six `stats.*` fields, `species_id`, and `sprite` URL. Shiv confirmed only stats/types/name trigger alerts. Image bytes at unchanged URLs are not compared. Type relationships must join this pipeline when counter-team integration adds them.
 - One banner per profile, grouped by current teams. A Pokémon shared by two teams appears in each; the headline counts distinct Pokémon.
 - `Profile.alerts_seen_through` is the sole dismissal state. There is no user-facing alert history or history endpoint.
+- Shiv clarified in #14 review that rewind is a general maintenance feature. It lives in `app.rewind` with its own tests and [command reference](DEVELOPMENT.md#catalogue-maintenance). The demonstration below is one use of that command.
 
 `python -m app.sync` reads the full index. `--pokemon NAME [NAME ...]` skips the index and uses the same normalization/comparison/save path for named resources. New rows establish a baseline without events. Missing index entries do not delete local Pokémon. Failed fetches preserve their rows and record no change; any failed target makes the CLI exit nonzero.
 
@@ -36,22 +37,24 @@ Explain: “I will make our saved copy out of date. The normal job will fetch re
 # Establish current real values.
 python -m app.sync --pokemon pikachu squirtle geodude
 # Edit only our saved copy. No network requests and no events.
-python -m app.demo rewind pikachu:speed=80 squirtle:attack=40
+python -m app.rewind pikachu:speed=80 squirtle:attack=40
 # Run the normal fetch, compare and save path.
 python -m app.sync --pokemon pikachu squirtle geodude
 ```
 
-The helper validates the entire batch before saving. It rejects missing Pokémon, unknown stats, invalid values, duplicate edits and no-ops. Multiple Pokémon and multiple stats on one Pokémon are supported. The final step can also use the full sync; targeted sync keeps the presentation short. The output reports actual fetched values and event counts, with no hardcoded expected upstream values.
+The maintenance command validates the entire batch before saving. It rejects missing Pokémon, unknown stats, invalid values, duplicate edits and no-ops. Multiple Pokémon and multiple stats on one Pokémon are supported. The final step can also use the full sync; targeted sync keeps the presentation short. The output reports actual fetched values and event counts, with no hardcoded expected upstream values.
 
 Reload Ash: one banner, two distinct Pokémon, expandable Team A/Team B details. Dismiss and reload: gone. Brock still sees Pikachu; Misty sees no banner. Repeat sync: zero new events. The December 3 rehearsal restored Pikachu Speed **80 → 90** and Squirtle Attack **40 → 48**, producing two events. These are observations, not permanent assumptions. A subsequent rewind/sync creates new event IDs that previous dismissals do not suppress.
 
 ## Verification evidence
 
-Run the backend/frontend checks in DEVELOPMENT.md. Current evidence: **55 backend tests, 21 frontend tests and a successful production build**.
+Run the backend/frontend checks in DEVELOPMENT.md. Current evidence: **56 backend tests, 21 frontend tests and a successful production build**.
 
 Tests cover baseline suppression, one-field fixture overrides, unchanged reruns, concurrent sync, failed fetch/save preservation, every consumed field, full/targeted parity, ten changed Pokémon with six relevant across two teams, per-profile dismissal, current membership, the exact seven-day boundary, stale dismissal, record-only fields, atomic multi-edit rewind, and CLI output/exit status. Frontend tests cover headline, expansion, local detection time, dismissal/remount, newer events after dismissal, empty state and retries. Test upstream data is explicitly synthetic.
 
 The separate live rehearsal used real PokéAPI responses and the running app. Browser checks verified Ash/Brock/Misty behavior and the expanded banner at 390 × 844 without horizontal overflow; no console errors were captured. The [59-second backup terminal replay](task2-cli-demo.mp4) shows real CLI/API output captured at 20:18 UTC on December 3; [the transcript](task2-cli-demo-transcript.txt) preserves the commands and observations. CLI stdout is verbatim and API responses are formatted summaries checked by assertions. It is a paced replay, not browser footage. The video was decoded end to end and representative frames were visually inspected.
+
+The capture predates the maintenance-command rename and preserves the original `app.demo rewind` invocation. Use `python -m app.rewind ...` for current runs; the recorded output has not been rewritten as if it came from a later version.
 
 ## Weekly schedule
 

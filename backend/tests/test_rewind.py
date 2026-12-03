@@ -1,7 +1,12 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from sqlmodel import Session, select
 
-from app.demo import rewind
+from app.rewind import rewind
 from app.models import ChangeEvent, Pokemon
 from app.sync import sync
 from tests.fakes import mock_client
@@ -37,20 +42,25 @@ def test_invalid_or_noop_edit_rejects_the_whole_batch(client, invalid):
         assert db.exec(select(ChangeEvent)).all() == []
 
 
-def test_sync_cli_reports_actual_values_and_partial_failure(client, database_url, monkeypatch, capsys):
-    import app.sync as module
-    upstream = mock_client(overrides={25: {'stats.speed': 90}})
-    monkeypatch.setenv('DATABASE_URL', database_url)
-    monkeypatch.setattr(module.httpx, 'Client', lambda **kwargs: upstream)
-    assert module.main(['--pokemon', 'pikachu', 'unknown']) == 1
-    output = capsys.readouterr().out
-    assert 'Pokémon fetched: 1; Pokémon changed: 1; events recorded: 1' in output
-    assert "['unknown']" in output
-    assert 'pikachu stats.speed: 55 → 90' in output
+def test_rewind_module_updates_configured_database_without_events(client, database_url):
+    result = subprocess.run(
+        [sys.executable, '-m', 'app.rewind', 'pikachu:speed=80', 'squirtle:attack=40'],
+        cwd=Path(__file__).resolve().parents[1],
+        env={**os.environ, 'DATABASE_URL': database_url},
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert 'Stored pikachu speed: 55 → 80' in result.stdout
+    assert 'Stored squirtle attack: 50 → 40' in result.stdout
+    assert 'Rewound 2 stat(s). No events recorded.' in result.stdout
+    with Session(client.app.state.engine) as db:
+        assert db.get(Pokemon, 25).stats['speed'] == 80
+        assert db.get(Pokemon, 7).stats['attack'] == 40
+        assert db.exec(select(ChangeEvent)).all() == []
 
 
-def test_demo_cli_reports_rejection_without_partial_write(client, database_url, monkeypatch, capsys):
-    from app.demo import main
+def test_rewind_cli_reports_rejection_without_partial_write(client, database_url, monkeypatch, capsys):
+    from app.rewind import main
     monkeypatch.setenv('DATABASE_URL', database_url)
-    assert main(['rewind', 'pikachu:speed=80', 'squirtle:attack=50']) == 1
+    assert main(['pikachu:speed=80', 'squirtle:attack=50']) == 1
     assert 'nothing saved' in capsys.readouterr().err

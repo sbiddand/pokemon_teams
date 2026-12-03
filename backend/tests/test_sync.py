@@ -38,3 +38,15 @@ def test_unreadable_index_writes_nothing(client):
     with pytest.raises(httpx.HTTPStatusError):
         sync(client.app.state.engine, broken)
     assert rows(client.app.state.engine).keys() == before.keys()
+
+
+def test_sync_cli_reports_actual_values_and_partial_failure(client, database_url, monkeypatch, capsys):
+    import app.sync as module
+    upstream = mock_client(overrides={25: {'stats.speed': 90}})
+    monkeypatch.setenv('DATABASE_URL', database_url)
+    monkeypatch.setattr(module.httpx, 'Client', lambda **kwargs: upstream)
+    assert module.main(['--pokemon', 'pikachu', 'unknown']) == 1
+    output = capsys.readouterr().out
+    assert 'Pokémon fetched: 1; Pokémon changed: 1; events recorded: 1' in output
+    assert "['unknown']" in output
+    assert 'pikachu stats.speed: 55 → 90' in output

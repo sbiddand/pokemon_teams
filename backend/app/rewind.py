@@ -1,7 +1,8 @@
-"""Make selected stored stats stale, then let the normal sync find the changes.
+"""Set explicit stat values in the local catalogue for maintenance and rechecking.
 
-Example: python -m app.demo rewind pikachu:speed=80 squirtle:attack=40
-This CLI never calls PokéAPI and never inserts change events.
+Example: python -m app.rewind pikachu:speed=80 squirtle:attack=40
+All edits commit together. The next sync compares these values with PokéAPI.
+This command makes no network requests and does not insert change events.
 """
 import argparse
 import os
@@ -51,9 +52,7 @@ def rewind(engine, edits: list[str]) -> list[dict]:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = parser.add_subparsers(dest="command", required=True)
-    command = commands.add_parser("rewind", help="Edit only the stored copy; record no event")
-    command.add_argument("edits", nargs="+", metavar="POKEMON:STAT=VALUE")
+    parser.add_argument("edits", nargs="+", metavar="POKEMON:STAT=VALUE")
     args = parser.parse_args(argv)
     engine = make_engine(os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
     try:

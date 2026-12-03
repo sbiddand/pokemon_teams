@@ -48,6 +48,20 @@ After a frontend build, restart FastAPI to serve the compiled app and API togeth
 
 Run it once before first use and then weekly. The job compares consumed fields and records changes before saving, using `BEGIN IMMEDIATE` to serialize comparison/write transactions. Fetches happen before the transaction. `python -m app.sync --pokemon pikachu squirtle` skips the index and uses the same comparison/save path for just those names. Each run reports fetched/changed Pokémon, event count, failed IDs or names and old/new values. See [Task 2](TASK2.md) for the CLI demo and cron setup.
 
+## Catalogue maintenance
+
+Use `rewind` to set explicit stat values in the local catalogue, for example to reproduce a data issue or recheck selected values through sync. It is a general maintenance command; the alert demonstration is one use of it.
+
+```sh
+# From backend/, using the API's DATABASE_URL and virtual environment:
+python -m app.rewind pikachu:speed=80 squirtle:attack=40
+python -m app.sync --pokemon pikachu squirtle
+```
+
+Each argument is `POKEMON:STAT=VALUE`; the value must be a nonnegative integer. Valid stats are `hp`, `attack`, `defense`, `special-attack`, `special-defense` and `speed`. Multiple Pokémon and multiple stats on one Pokémon are supported. Missing Pokémon, unknown stats, duplicate edits, invalid values or no-ops reject the whole batch without partial writes.
+
+Rewind updates only the configured database and reports the old and new values. It requires a previously synced catalogue, makes no network requests, and inserts no change events. The next manual or scheduled sync reads real PokéAPI values and records any differences from this updated baseline. Existing change events and profile dismissal markers are preserved. Rewind sets the supplied values; it does not restore a snapshot, undo historical events, or create a permanent override.
+
 ## Configuration and data
 
 Task 2 adds `Profile.alerts_seen_through`. `create_all` cannot add this column to an existing table. There is no deployed database yet: delete the local disposable database, rerun `python -m app.sync`, and recreate demo profiles/teams. Stop the API first. This loses the local profiles, teams and sessions, so export anything you need before resetting. Do not use this procedure for a future deployed database; use a migration instead.
