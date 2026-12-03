@@ -1,110 +1,21 @@
-import re
-from concurrent.futures import ThreadPoolExecutor
-from threading import Lock
+from fastapi import APIRouter, Query
+from sqlalchemy import func, or_
+from sqlmodel import select
 
-import httpx
-from fastapi import APIRouter, HTTPException, Query, Request
-from sqlalchemy.dialects.sqlite import insert
-from sqlmodel import Session
+from .db import Database
+from .models import Pokemon
 
-from .models import ResourceCache
-
-STATS = ("hp", "attack", "defense", "special-attack", "special-defense", "speed")
-TYPES = ("normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison",
-         "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy")
 router = APIRouter(prefix="/api")
 
 
-class UpstreamUnavailable(Exception):
-    pass
-
-
-def resource_id(url: str) -> int:
-    match = re.search(r"/pokemon(?:-species)?/(\d+)/?$", url)
-    if not match:
-        raise ValueError("Invalid Pokémon reference")
-    return int(match.group(1))
-
-
-class Catalog:
-    """Cache consumed PokéAPI data; each thread uses its own DB session."""
-
-    def __init__(self, engine, client=None):
-        self.engine = engine
-        self.client = client or httpx.Client(base_url="https://pokeapi.co/api/v2/", timeout=15,
-                                            follow_redirects=True)
-        self.index_lock = Lock()
-
-    def close(self):
-        self.client.close()
-
-    def fetch(self, path):
-        try:
-            response = self.client.get(path)
-            response.raise_for_status()
-            return response.json()
-        except (httpx.HTTPError, ValueError) as error:
-            raise UpstreamUnavailable("PokéAPI is unavailable. Please retry shortly.") from error
-
-    def cached(self, key, loader):
-        with Session(self.engine) as db:
-            record = db.get(ResourceCache, key)
-            if record:
-                return record.payload
-        try:
-            payload = loader()
-        except (KeyError, TypeError, ValueError) as error:
-            raise UpstreamUnavailable("PokéAPI returned incomplete data. Please retry.") from error
-        with Session(self.engine) as db:
-            # Concurrent first reads can fetch the same resource. Preserve one baseline.
-            db.exec(insert(ResourceCache).values(key=key, payload=payload)
-                    .on_conflict_do_nothing(index_elements=["key"]))
-            db.commit()
-        return payload
-
-    def index(self):
-        def load():
-            entries, offset = [], 0
-            while True:
-                page = self.fetch(f"pokemon?limit=200&offset={offset}")
-                rows = page["results"]
-                entries.extend({"id": resource_id(row["url"]), "name": row["name"]} for row in rows)
-                if not page["next"]:
-                    break
-                if not rows:
-                    raise ValueError("Empty intermediate page")
-                offset += len(rows)
-            if len({row["id"] for row in entries}) != len(entries):
-                raise ValueError("Duplicate catalogue entries")
-            return {"items": sorted(entries, key=lambda item: item["id"])}
-        with self.index_lock:
-            return self.cached("pokemon-index", load)["items"]
-
-    def pokemon(self, pokemon_id):
-        def load():
-            raw = self.fetch(f"pokemon/{pokemon_id}/")
-            stats = {row["stat"]["name"]: row["base_stat"] for row in raw["stats"]}
-            types = [row["type"]["name"] for row in sorted(raw["types"], key=lambda row: row["slot"])]
-            if raw["id"] != pokemon_id or not 1 <= len(types) <= 2:
-                raise ValueError("Invalid Pokémon detail")
-            return {"id": raw["id"], "species_id": resource_id(raw["species"]["url"]),
-                    "name": raw["name"], "types": types,
-                    "stats": {name: int(stats[name]) for name in STATS},
-                    "sprite": raw["sprites"]["front_default"]}
-        return self.cached(f"pokemon/{pokemon_id}", load)
-
-    def many(self, ids):
-        # Request concurrency is bounded and successful results survive later failures.
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            return list(pool.map(self.pokemon, ids))
-
-
 @router.get("/pokemon")
-def list_pokemon(request: Request, q: str = Query("", max_length=80),
+def list_pokemon(db: Database, q: str = Query("", max_length=80),
                  offset: int = Query(0, ge=0), limit: int = Query(24, ge=1, le=48)):
-    catalog = request.app.state.catalog
-    entries = catalog.index()
+    matches = select(Pokemon)
     query = q.strip().lower()
-    filtered = [entry for entry in entries if query in entry["name"] or query == str(entry["id"])]
-    return {"items": catalog.many([entry["id"] for entry in filtered[offset:offset + limit]]),
-            "total": len(filtered), "offset": offset, "limit": limit}
+    if query:
+        by_number = [Pokemon.id == int(query)] if query.isdigit() else []
+        matches = matches.where(or_(Pokemon.name.contains(query, autoescape=True), *by_number))
+    total = db.exec(select(func.count()).select_from(matches.subquery())).one()
+    items = db.exec(matches.order_by(Pokemon.id).offset(offset).limit(limit)).all()
+    return {"items": items, "total": total, "offset": offset, "limit": limit}
