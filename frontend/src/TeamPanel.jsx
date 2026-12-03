@@ -101,14 +101,14 @@ export default function TeamPanel({
                         onClick={() => move(index, -1)}
                         aria-label={`Move ${displayName(pokemon.name)} earlier`}
                       >
-                        Earlier
+                        <span aria-hidden="true">↑</span>
                       </button>
                       <button
                         disabled={busy || index === selected.pokemon.length - 1}
                         onClick={() => move(index, 1)}
                         aria-label={`Move ${displayName(pokemon.name)} later`}
                       >
-                        Later
+                        <span aria-hidden="true">↓</span>
                       </button>
                       <button
                         disabled={busy}

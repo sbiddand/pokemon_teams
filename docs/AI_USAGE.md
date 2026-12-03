@@ -2,6 +2,8 @@
 
 Keep this record factual as work progresses. A generated implementation is not evidence of human review.
 
+Arrow controls: Codex replaced Earlier/Later with accessible ↑/↓ icons at Shiv’s request and ran all 14 frontend tests. This independent UI PR awaits human review.
+
 | Stage | Assistance | Human input / review status |
 | --- | --- | --- |
 | Design | Codex read the supplied brief, researched documentation, and drafted the README. | Shiv selected the stack direction and fighting-game UX; supplied Sazid's username and difficulty clarifications. |
