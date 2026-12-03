@@ -12,4 +12,6 @@ Keep this record factual as work progresses. A generated implementation is not e
 | Task 1 catalogue and teams | Codex implemented caching, roster browsing, team CRUD/reordering, species validation and tests. | Shiv explicitly overrode the initial AI duplicate policy; code review remains pending. |
 | Review and simplification | Claude reviewed the codebase, replaced request-time PokéAPI fetching with a sync job and `Pokemon` table, removed revision checks, added a `useApi` hook, fixed the rename and naming bugs and added tests. | Shiv requested the review and approved the simplifications; PR review pending. |
 
+Task 2 change detection: Codex implemented the global field-level change log, full/targeted sync, transactional comparisons and tests from Shiv's final brief. Shiv selected the single sync job and CLI rewind demo; human code review remains pending.
+
 Record implementation and testing assistance in the relevant PR and update this file when that slice is ready. Do not claim independent authorship or completed human review unless it occurred.
