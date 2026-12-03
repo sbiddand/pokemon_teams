@@ -15,3 +15,5 @@ Keep this record factual as work progresses. A generated implementation is not e
 Task 2 change detection: Codex implemented the global field-level change log, full/targeted sync, transactional comparisons and tests from Shiv's final brief. Shiv selected the single sync job and CLI rewind demo; human code review remains pending.
 
 Record implementation and testing assistance in the relevant PR and update this file when that slice is ready. Do not claim independent authorship or completed human review unless it occurred.
+
+Task 2 alerts API: Codex implemented current-team grouping, the seven-day window and a per-profile event watermark with integration tests. Shiv explicitly confirmed stats/types/name as alert-worthy; species ID and sprite URL remain recorded only. The one-banner/watermark design comes from Shiv's final brief; human code review remains pending.
