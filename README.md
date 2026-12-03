@@ -1,43 +1,53 @@
 # Pokémon Team Builder
 
-**Status:** profile entry, catalogue and saved teams implemented. Matchups and change alerts are next. [Run and test](docs/DEVELOPMENT.md) · [Engineering plan](docs/ENGINEERING_PLAN.md).
+**Status:** profiles, catalogue, saved teams and Task 2 change alerts implemented locally. Counter-team integration and public deployment remain outside this slice. [Run and test](docs/DEVELOPMENT.md) · [Task 2 design/demo](docs/TASK2.md) · [Engineering plan](docs/ENGINEERING_PLAN.md).
 
-Browse all Pokémon with names, types, stats, and sprites; create, edit, delete, and reorder saved teams of up to six; generate equally sized opponents; and surface relevant data changes.
+## Stack and experience
 
-## Stack and tradeoffs
+Python/FastAPI owns validation and persistence; React JavaScript/Vite provides a fighting-game-inspired roster and six-slot team builder. SQLite/SQLModel keeps setup small. The CLI sync is the only PokéAPI client; browser requests read the local database. Use one backend with durable storage and backups; consider PostgreSQL when multiple instances or sustained concurrent writes require it.
 
-- **Python + FastAPI:** testable scoring/scanning modules behind a validated API; backend-enforced team constraints and persistence.
-- **React (JavaScript) + Vite:** interactive roster selection and animation in a client-rendered app. Server rendering is unnecessary for this prototype. [React guidance](https://react.dev/learn/build-a-react-app-from-scratch).
-- **Catalogue sync:** a CLI job (`python -m app.sync`) copies the PokéAPI fields the app uses into SQLite. Requests never call PokéAPI, so browsing, team validation and future matchup scoring read one local table, and the Task 2 scanner extends the same job.
-- **SQLite via SQLModel:** minimal-setup relational storage for profiles, teams, ordered members, snapshots, and changes. Deploy one backend instance with durable disk storage and backups. SQLite serializes writes; consider PostgreSQL for multiple instances or sustained concurrent writes. [FastAPI database guide](https://fastapi.tiangolo.com/tutorial/sql-databases/), [SQLite tradeoffs](https://www.sqlite.org/whentouse.html).
+The UX takes inspiration from Super Smash Bros., Tekken and Street Fighter. Keyboard-accessible reorder controls and readable mobile layouts take priority over music and animation. No playable battle simulator is in the MVP.
 
-## Experience: choose your fighters
+## Decisions and production identity
 
-Inspired by Super Smash Bros., Tekken, and Street Fighter: character selection, expressive feedback, a six-slot team dock, and a dramatic “VS” reveal. Team building should feel like preparing for a match. Preserve readable stats, mobile/keyboard access, and reduced-motion support. Cheesy arcade music is final polish: opt-in, with mute/volume controls. A playable battle simulator is outside the proposed initial scope.
+Sazid approved username-only entry with a production transition plan and preferred interesting Easy/Medium/Hard matchups. Shiv approved case-insensitive 3–24-character usernames and heuristic difficulty labels, not calibrated win probabilities. Scoring details remain provisional.
 
-## Clarifications that shaped the design
+**Human override:** AI initially allowed duplicate Pokémon. Shiv overrode that default: one Pokémon per species per team, including alternate forms. Different evolutions remain distinct.
 
-| Question raised with Holocene | Response from Sazid Khan | Decision |
-| --- | --- | --- |
-| Password authentication or username-only entry? | Username is sufficient; explain production transition. | Persist teams/alerts under username-selected demo profiles. |
-| Strongest counter or interesting difficulty-based matchups? | Both acceptable; settings preferred. | Easy, Medium, and Hard, from the player's perspective. |
+Username entry selects a shared demo profile; it does not prove ownership. Relationships use immutable profile IDs. For production, map verified managed-provider identities to those IDs, use secure expiring sessions, recovery and throttling, and enforce ownership on every request. Reset demo profiles or separately verify ownership before linking identities; matching usernames are insufficient. [OWASP authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html).
 
-**Human override:** AI proposed allowing duplicate Pokémon; Shiv overrode that default to require one per species, including alternate forms. Shiv also approved the username policy, heuristic difficulty labels and no playable battle simulator; scoring details remain provisional.
+## Change detection and alerts
 
-## Username prototype to production
+The existing sync compares every consumed Pokémon field and records old/new values with UTC detection time, atomically with the updated row. First observations establish a baseline without alerts; failures preserve previous data. Stats, types and names trigger one summary banner grouped by current teams. Species ID and sprite URL changes are recorded without a banner; image bytes are not compared.
 
-Username-only entry does not prove ownership: anyone entering that name can access the profile. Store relationships against immutable internal user IDs; usernames are labels.
+No alert history, by choice. Alerts disappear seven days after detection or after whole-banner dismissal. A per-profile event-ID watermark keeps dismissals persistent and leaves events newer than the displayed banner unseen. It also hides older events that become relevant after the user adds a Pokémon. Adding a recently changed Pokémon otherwise reveals its change within the window.
 
-For production, use a managed identity provider, map verified identities to internal IDs, establish secure expiring sessions, and check team/alert ownership on every request. Include recovery, login throttling, and authorization tests. Reset demo profiles or verify ownership separately before migration; matching usernames cannot authorize account linking. [OWASP authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) and [authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
+The weekly full sync and seven-day visibility window are separate settings: detection can be up to a week after an upstream edit. The UI says **“Found in our PokéAPI check on…”** rather than claiming when PokéAPI changed. [Cron setup and verification](docs/TASK2.md#weekly-schedule) use the API's own database and host.
 
-## Matchup design: proposed model
+## Catalogue maintenance
 
-Easy favors the player; Medium targets balance; Hard favors the opponent. Propose scoring type advantage, defensive coverage, and base stats, selecting equal-sized opponents within difficulty bands, and explaining strengths/weaknesses. Labels represent heuristic difficulty, not measured win probabilities or guaranteed optimal teams. Weights, search strategy, duplicate rules, and calibration examples remain open.
+`rewind` is a general maintenance command for setting explicit local stat values and rechecking them through sync. It uses the configured `DATABASE_URL`, validates the complete batch, and commits all edits together. It makes no network requests and records no change events itself. The next manual or weekly sync replaces differing values with those from PokéAPI and records the differences.
 
-## Change alerts and evidence
+```sh
+# From backend/, with the virtual environment active:
+python -m app.rewind pikachu:speed=80 squirtle:attack=40
+python -m app.sync --pokemon pikachu squirtle
+```
 
-Propose a scheduled backend job comparing normalized snapshots of every upstream field used, including scoring's type relations. First scan establishes a baseline; subsequent differences record before/after values and detection times. Alert profiles with affected saved Pokémon for seven days after detection; this timestamp does not claim when upstream editing occurred.
+Rewind accepts values you supply; it does not restore a historical snapshot or permanently override PokéAPI. [Maintenance command reference](docs/DEVELOPMENT.md#catalogue-maintenance).
 
-Demonstrate fixture changes through the real scanner/alert pipeline without duplicate events on repeat scans. Validate team limits, order persistence, profile isolation, difficulty behavior, and the seven-day boundary. Cadence and hosting remain open.
+## Verify Task 2
 
-**Before submission:** complete remaining slices and verify the public deployment. **AI assistance:** [contribution record](docs/AI_USAGE.md); human review is pending.
+Create Ash's team with Pikachu and Squirtle, Brock's with Pikachu, and Misty's with neither. From `backend/`, with the API's `DATABASE_URL` and virtual environment:
+
+```sh
+python -m app.sync --pokemon pikachu squirtle geodude
+python -m app.rewind pikachu:speed=80 squirtle:attack=40
+python -m app.sync --pokemon pikachu squirtle geodude
+```
+
+Expand Ash's banner, dismiss and reload; it stays gone. Brock still sees his alert; Misty sees none. Repeat sync: zero new events. Values come from the real response; choose different rewind values if these become no-ops. This demonstration uses the general rewind command and replaces the earlier fixture-based live demo. There is no demo button or endpoint. Tests retain fake upstream fixtures for repeatable assertions.
+
+[Watch the 59-second CLI/API replay](docs/task2-cli-demo.mp4) or [read the captured transcript](docs/task2-cli-demo-transcript.txt). These capture real PokéAPI and local API results; the video is a paced replay, not browser footage. The earlier capture shows `app.demo rewind`; the current command is `app.rewind`, as shown above. Browser verification is documented separately in [Task 2 evidence](docs/TASK2.md#verification-evidence).
+
+**Validation:** 56 backend tests, 21 frontend tests, production build and live desktop/mobile rehearsal. [AI contribution record](docs/AI_USAGE.md) distinguishes assistance from human decisions; code review remains pending. Existing local databases need the documented reset because `create_all` does not add the new profile column.

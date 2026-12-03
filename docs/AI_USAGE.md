@@ -2,7 +2,7 @@
 
 Keep this record factual as work progresses. A generated implementation is not evidence of human review.
 
-Arrow controls: Codex replaced Earlier/Later with accessible ↑/↓ icons at Shiv’s request and ran all 14 frontend tests. This independent UI PR awaits human review.
+Arrow controls: Codex replaced Earlier/Later with accessible ↑/↓ icons at Shiv’s request and ran all 14 frontend tests. Shiv merged this independent UI change in #8.
 
 | Stage | Assistance | Human input / review status |
 | --- | --- | --- |
@@ -21,3 +21,9 @@ Record implementation and testing assistance in the relevant PR and update this 
 Task 2 alerts API: Codex implemented current-team grouping, the seven-day window and a per-profile event watermark with integration tests. Shiv explicitly confirmed stats/types/name as alert-worthy; species ID and sprite URL remain recorded only. The one-banner/watermark design comes from Shiv's final brief; human code review remains pending.
 
 Task 2 banner: Codex implemented the summary, expandable teams, local-time detection wording, dismissal and retries, plus frontend interaction tests. The visual design extends the existing app; the behavior follows Shiv's final brief. Human review remains pending.
+
+Task 2 CLI/demo/schedule: Codex implemented and tested multi-Pokémon rewind, added a cron wrapper/example, rehearsed real PokéAPI sync and browser alerts, and prepared documentation/evidence. Shiv selected CLI-only demonstration, one per-profile watermark and weekly scheduling on the API's machine; he confirmed the alert field policy and personally granted macOS cron access after the first probe was denied. Human code review remains pending. The terminal replay is labeled separately from live browser checks.
+
+Task 2 integration: Codex found that #10/#11 had been merged into already-merged parent branches, leaving main without alerts. #13 brings the original implementations onto main and preserves #8. Both the integration and final demo PR target main; Codex has not merged them. Separate validation of #12 reproduced its startup import failure and identified stale pre-simplification counter-team dependencies; no #12 code was changed.
+
+Rewind scope correction: AI initially put rewind in `app.demo` and framed it as a demo helper. Shiv overrode that framing during #14 review: rewind is a useful general maintenance feature. Codex moved it to `app.rewind`, renamed its tests, added a real module-invocation check, and documented its maintenance contract separately from the example demonstration. The existing recorded transcript/video remain historical evidence, with the old command name explicitly identified.

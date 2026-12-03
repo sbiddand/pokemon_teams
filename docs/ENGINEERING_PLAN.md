@@ -19,11 +19,11 @@ Deliver the Holocene case study in independently demonstrable PRs. The MVP is co
 | 03. Pokémon catalogue | Task 1.1 | Catalogue sync job into a local `Pokemon` table, paginated responsive grid, search, sprite fallback, loading/error/retry states. Schema via `create_all` until the first deployed schema change. | Browse the complete resource list, including later pages; see names, types and all six base stats. No fixed 151-Pokémon cap. Upstream failure preserves previously cached data. |
 | 04. Saved team builder | Task 1.2–1.3 | Multiple named teams; add/remove/reorder up to six members; transactional writes; keyboard-accessible reorder and mobile layout. | Create two teams, change order, reload, switch profiles, return, delete one. Backend rejects a seventh member, invalid Pokémon, and another profile's team ID. |
 | 05. Difficulty opponents | Task 1.4, clarified | Pure scoring module, same-size Easy/Medium/Hard opponents, explanations, VS presentation. | Fixed calibration teams yield reproducible results and increasing difficulty; sizes 1–6 work; empty teams produce useful guidance. Clearly distinguish scores from win probabilities. |
-| 06. Change scanner | Task 2.1 | Explicit scheduled/CLI job, normalized snapshots, field-level diff records, scan status and failure handling. | Baseline creates no alert events. A fixture edit records old/new values once. Repeat scans create no duplicates. Failed/partial fetches do not replace good snapshots. |
-| 07. Alerts and repeatable demo | Task 2.2–2.3 | Profile-relevant seven-day alerts, changed-field UI, isolated fixture-demo command and reset. | Edit a fixture, run the actual scanner, see the affected profile's alert. Unaffected profiles see none; expired events disappear; repeated scans remain quiet. |
+| 06. Change detection | Task 2.1 | Extend existing sync with a global field-level log, BEGIN IMMEDIATE comparison/save transaction, full/targeted modes and failure counts. | Baseline records nothing; one changed stat records one event; repeats and overlapping runs do not duplicate it; failed fetch/save preserves good data. |
+| 07. Alerts and catalogue maintenance | Task 2.2–2.4 | One grouped seven-day banner, per-profile event watermark, a general multi-Pokémon rewind command and weekly cron wrapper. | Rewind the saved copy, run real sync, show Ash's grouped alert, dismiss/reload, show Brock unaffected by dismissal and Misty with no alert, rerun with zero new events. |
 | 08. Deployment and submission | Deliverables, Task 3 | Public frontend/API, durable DB, configured scheduler, smoke checks, final concise README and rehearsal script. | Fresh checkout runs; public URL works in a clean browser; teams survive a service restart; scheduled scans have evidence; repository access is verified for reviewers. |
 
-**Execution now:** slices 01–05, completing Task 1 in stacked PRs for human review. **Feature-complete MVP:** through slice 07. Slice 08 makes it submission-ready. Task 2 implementation remains a subsequent increment.
+**Current increment:** Task 2 is implemented on the simplified main after PR #7, in an independent arrow-control PR plus sync/API/UI/maintenance slices. See [TASK2.md](TASK2.md) for settled decisions and verification. That main does not include the earlier opponent generator/type storage; restoring counter-team integration remains necessary for the complete MVP. Public deployment remains slice 08.
 
 ## Architecture and boundaries
 
@@ -36,7 +36,7 @@ Planned data model:
 - `Profile`: immutable ID and normalized, unique username. `DemoSession`: opaque session reference, profile ID and expiry.
 - `Pokemon`: upstream ID, name, type slots, six base stats, sprite reference and normalized snapshot/version. `Type`: effectiveness relationships used by scoring.
 - `Team`: ID, profile ID and name. `TeamMember`: team ID, explicit position and Pokémon ID. Replace membership atomically; preserve order across reads.
-- `ChangeEvent`: resource, changed field, old/new values and UTC detection time. `ScanRun`: start/end/status and useful counts. Derive relevance from saved team membership; shared type changes must propagate to affected Pokémon.
+- `ChangeEvent`: autoincrement ID, Pokémon ID, field, JSON old/new values and indexed UTC detection time. `Profile.alerts_seen_through`: the sole dismissal state. No snapshot, alert, dismissal or ScanRun table is added. The CLI prints run counts and cron captures start/end/exit status. Relevance uses current team membership; future type-relation storage must propagate relevant changes too.
 
 Use migrations before changing the schema of a deployed database. SQLite works for this low-write, single-instance MVP; use PostgreSQL when hosting requires multiple writers/instances. Confirm a persistent volume before choosing a host, then test restart durability and backup/restore. A serverless ephemeral filesystem does not satisfy persistence.
 
@@ -48,8 +48,8 @@ Use migrations before changing the schema of a deployed database. SQLite works f
 | 03 | Use all entries from the Pokémon endpoint, including named alternate forms; paginate the display. Normalize only fields actually used. | Should alternate forms be grouped in the UI? |
 | 04 | Allow empty draft teams; require 1–6 members for opponent generation. Enforce one Pokémon per species, including alternate forms. | Shiv overrode the AI's original duplicate-permitted default after questioning realistic player expectations. Species uniqueness is now settled. |
 | 05 | Type offense, defensive coverage and normalized base stats; deterministic tie-breaking; labels represent heuristic difficulty. | Approve the formula, weights, generation constraints and concrete Easy/Medium/Hard examples before treating them as final. |
-| 06 | Scan all data the app consumes daily, plus a manual CLI invocation. “Last week” means `now - 7 days <= detected_at <= now` in UTC. | Is this freshness/cost tradeoff suitable? |
-| 07 | Alert against current saved-team membership; clear old/new values; fixture mode isolated from live data. | Are event wording and alert relevance clear? |
+| 06 | Weekly full sync on the API's own host/database, plus targeted manual runs. “Last week” means `now - 7 days <= detected_at <= now` in UTC. | Settled by Shiv's final Task 2 brief; weekly timing is independent of alert visibility. |
+| 07 | One banner grouped by current teams, whole-banner watermark dismissal, general CLI rewind of local values followed by real sync. | Settled by Shiv. Stats/types/name trigger the banner; species ID and sprite URL changes are recorded only. Shiv clarified that rewind is a maintenance feature; the demo is one use case. |
 | 08 | One backend instance, persistent SQLite volume, same-origin frontend/API; public demo profiles contain no private data. | Approve hosting/provider costs and the final public demo configuration. |
 
 Holocene already approved username-only entry with a production transition plan and preferred difficulty-based interesting matchups. Shiv approved the username policy, heuristic labels instead of calibrated win probabilities, and no playable battle simulator. These are settled direction, not new approval requests. Scoring details remain provisional.
@@ -66,7 +66,7 @@ Canonicalize only consumed fields: sort unordered collections, preserve meaningf
 
 For each successfully fetched resource, write its new snapshot and change events in one transaction. A timeout, malformed payload or missing response must not look like a deletion. Serialize overlapping scan runs. Store detection time explicitly; PokéAPI does not provide a trustworthy per-field change timestamp in the consumed data.
 
-Use an isolated demo database and fixed before/after fixtures through the production diff pipeline. Show a real alert generated by that pipeline, label the upstream input simulated, rerun to prove idempotency, and advance a test clock to prove expiry. Preserve fixture provenance. A fake frontend banner alone does not meet the demonstration gate.
+Shiv replaced the fixture-based live-demo proposal with a CLI-only rewind of stored values followed by real PokéAPI sync. He subsequently clarified that rewind belongs to general catalogue maintenance. `app.rewind` records no event; the real sync job detects the difference. The live demonstration uses this same maintenance command. Fake upstream fixtures remain in automated tests, including per-field overrides and fixed-clock expiry checks. The UI truthfully labels when our check found a change. Record no user-facing alert history.
 
 ## Validation and deployment gates
 
@@ -84,4 +84,4 @@ Friday, December 4 is the submission target; exact cutoff and debrief duration r
 
 If time tightens, cut music, elaborate animations, advanced search and extra scoring modes first. Preserve every required behavior, reliable persistence, the alert demonstration and the README. Ship simple reorder controls before drag-and-drop. Deploy the foundation early once hosting is selected rather than discovering storage issues at submission.
 
-Demo story: enter a profile → build/reorder two teams → reload → generate and explain difficulties → inject a labeled fixture change → scan → show the targeted alert → rerun → explain one limitation and the production identity plan.
+Demo story: enter a profile → build/reorder teams → reload → explain available matchup behavior → rewind stored stats in the CLI → run real sync → expand the grouped banner → dismiss/reload → compare Brock and Misty → rerun → explain detection-time limits and production identity. Task 2 details and actual evidence are in TASK2.md.

@@ -1,0 +1,57 @@
+Task 2 — recorded CLI/API replay
+Captured 2026-12-03 against the running local app and real PokéAPI.
+CLI stdout is verbatim; API responses are formatted summaries with assertions.
+This is a paced terminal replay, not a browser screen recording.
+
+Historical capture: the rewind command has since moved from app.demo to app.rewind
+as a general catalogue maintenance feature. For current use, run:
+python -m app.rewind pikachu:speed=80 squirtle:attack=40
+The original captured commands and output below are preserved unchanged.
+
+2026-12-03T20:18:01.681556+00:00
+$ python -m app.sync --pokemon pikachu squirtle geodude
+Sync finished. Pokémon fetched: 3; Pokémon changed: 0; events recorded: 0; failed IDs/names: none
+
+2026-12-03T20:18:02.223608+00:00
+$ python -m app.demo rewind pikachu:speed=80 squirtle:attack=40
+Stored pikachu speed: 90 → 80
+Stored squirtle attack: 48 → 40
+Rewound 2 stat(s). No events recorded. Run app.sync to fetch real values.
+
+2026-12-03T20:18:02.834495+00:00
+$ python -m app.sync --pokemon pikachu squirtle geodude
+Sync finished. Pokémon fetched: 3; Pokémon changed: 2; events recorded: 2; failed IDs/names: none
+pikachu stats.speed: 80 → 90
+squirtle stats.attack: 40 → 48
+
+2026-12-03T20:18:02.843454+00:00
+$ GET /api/alerts  [signed in as ash]
+HTTP 200 · 2 distinct Pokémon · 2 teams
+Newest included event: 4
+Found at: 2026-12-03T20:18:02Z
+Team A:
+  pikachu stats.speed: 80 -> 90
+  squirtle stats.attack: 40 -> 48
+Team B:
+  squirtle stats.attack: 40 -> 48
+
+2026-12-03T20:18:02.856299+00:00
+$ PUT /api/alerts/dismiss  {"through":4}
+HTTP 204
+GET /api/alerts: 0 Pokémon; teams=[]
+New ash session, GET again: 0 Pokémon; teams=[]
+
+2026-12-03T20:18:02.862684+00:00
+$ GET /api/alerts  [signed in as brock]
+HTTP 200 · 1 Pokémon
+Team: Brock team
+Pikachu still has an alert. Ash's dismissal is profile-scoped.
+
+2026-12-03T20:18:02.867445+00:00
+$ GET /api/alerts  [signed in as misty]
+HTTP 200 · 0 Pokémon · teams=[]
+Misty has Staryu; none of her team members changed.
+
+2026-12-03T20:18:03.376173+00:00
+$ python -m app.sync --pokemon pikachu squirtle geodude
+Sync finished. Pokémon fetched: 3; Pokémon changed: 0; events recorded: 0; failed IDs/names: none
