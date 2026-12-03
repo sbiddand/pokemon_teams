@@ -595,6 +595,10 @@ h2 {
 .alert-load-error {
   margin-bottom: 24px;
 }
+.alert-change-time {
+  font-size: 0.875rem;
+  color: #c3c8b6;
+}
 @media (max-width: 600px) {
   .alert-banner {
     padding: 16px;

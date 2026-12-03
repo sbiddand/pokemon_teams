@@ -117,8 +117,25 @@ export default function AlertBanner({ request, onSessionExpired }) {
                   <ul>
                     {pokemon.changes.map((change, index) => (
                       <li key={index}>
-                        {fieldName(change.field)}{" "}
-                        {changeValue(change.field, change.old)} → {changeValue(change.field, change.new)}
+                        <span>
+                          {fieldName(change.field)}{" "}
+                          {changeValue(change.field, change.old)} → {changeValue(change.field, change.new)}
+                        </span>
+                        {change.detected_at && (
+                          <span className="alert-change-time">
+                            {" · Found "}
+                            <time dateTime={change.detected_at}>
+                              {new Date(change.detected_at).toLocaleString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                                second: "2-digit",
+                                timeZoneName: "short",
+                              })}
+                            </time>
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

@@ -65,7 +65,8 @@ def test_window_includes_exact_boundary_excludes_old_and_future(trainer):
         db.commit()
     summary = trainer.get('/api/alerts').json()
     assert summary['pokemon_count'] == 1
-    assert summary['teams'][0]['pokemon'][0]['changes'] == [{'field': 'stats.speed', 'old': 80, 'new': 90}]
+    assert summary['teams'][0]['pokemon'][0]['changes'] == [
+        {'field': 'stats.speed', 'old': 80, 'new': 90, 'detected_at': '2027-01-08T08:00:00Z'}]
     assert summary['latest_event_id'] == 2
 
 
@@ -78,7 +79,8 @@ def test_stale_dismissal_keeps_new_events_and_never_rewinds_marker(trainer):
         assert trainer.put('/api/alerts/dismiss', json={'through': displayed}).status_code == 204
     newer = trainer.get('/api/alerts').json()
     assert newer['latest_event_id'] > displayed
-    assert newer['teams'][0]['pokemon'][0]['changes'] == [{'field': 'stats.speed', 'old': 80, 'new': 90}]
+    assert newer['teams'][0]['pokemon'][0]['changes'] == [
+        {'field': 'stats.speed', 'old': 80, 'new': 90, 'detected_at': '2027-01-15T08:00:00Z'}]
     trainer.put('/api/alerts/dismiss', json={'through': newer['latest_event_id']})
     trainer.put('/api/alerts/dismiss', json={'through': displayed})
     assert trainer.get('/api/alerts').json()['teams'] == []
@@ -114,9 +116,27 @@ def test_name_and_types_alert_with_old_and_new_values(trainer):
     pokemon = trainer.get('/api/alerts').json()['teams'][0]['pokemon'][0]
     assert pokemon['name'] == 'new-name'
     assert pokemon['changes'] == [
-        {'field': 'name', 'old': 'pikachu', 'new': 'new-name'},
-        {'field': 'types', 'old': ['electric'], 'new': ['electric', 'flying']},
+        {'field': 'name', 'old': 'pikachu', 'new': 'new-name', 'detected_at': '2027-01-15T08:00:00Z'},
+        {'field': 'types', 'old': ['electric'], 'new': ['electric', 'flying'], 'detected_at': '2027-01-15T08:00:00Z'},
     ]
+
+
+def test_identical_changes_keep_their_individual_detection_times(trainer):
+    team(trainer, 'Water', [7])
+    with Session(trainer.app.state.engine) as db:
+        for when in [NOW - 3600, NOW]:
+            db.add(ChangeEvent(pokemon_id=7, field='stats.attack', old_value=40,
+                               new_value=48, detected_at=when))
+        db.commit()
+    summary = trainer.get('/api/alerts').json()
+    assert summary['pokemon_count'] == 1
+    assert summary['detected_at'] == '2027-01-15T08:00:00Z'
+    assert summary['teams'][0]['pokemon'][0]['changes'] == [
+        {'field': 'stats.attack', 'old': 40, 'new': 48, 'detected_at': '2027-01-15T07:00:00Z'},
+        {'field': 'stats.attack', 'old': 40, 'new': 48, 'detected_at': '2027-01-15T08:00:00Z'},
+    ]
+    assert trainer.put('/api/alerts/dismiss', json={'through': summary['latest_event_id']}).status_code == 204
+    assert trainer.get('/api/alerts').json()['teams'] == []
 
 
 def test_alert_endpoints_require_session_and_reject_future_watermarks(client):

@@ -17,6 +17,10 @@ WINDOW_SECONDS = 7 * 24 * 60 * 60
 ALERT_FIELDS = ("name", "types", *(f"stats.{name}" for name in STATS))
 
 
+def utc_timestamp(value):
+    return datetime.fromtimestamp(value, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 @router.get("")
 def alerts(profile: CurrentProfile, db: Database):
     empty = {"latest_event_id": 0, "pokemon_count": 0, "detected_at": None, "teams": []}
@@ -39,7 +43,8 @@ def alerts(profile: CurrentProfile, db: Database):
     by_pokemon = {}
     for record in records:
         by_pokemon.setdefault(record.pokemon_id, []).append(
-            {"field": record.field, "old": record.old_value, "new": record.new_value})
+            {"field": record.field, "old": record.old_value, "new": record.new_value,
+             "detected_at": utc_timestamp(record.detected_at)})
     teams = {}
     for team, pokemon in members:
         if pokemon.id in by_pokemon:
@@ -48,7 +53,7 @@ def alerts(profile: CurrentProfile, db: Database):
                                        "changes": by_pokemon[pokemon.id]})
     latest = records[-1]
     return {"latest_event_id": latest.id, "pokemon_count": len(by_pokemon),
-            "detected_at": datetime.fromtimestamp(latest.detected_at, timezone.utc).isoformat().replace("+00:00", "Z"),
+            "detected_at": utc_timestamp(latest.detected_at),
             "teams": list(teams.values())}
 
 
