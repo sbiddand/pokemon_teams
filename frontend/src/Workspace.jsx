@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { useApi } from "./useApi.js";
 import Catalog from "./Catalog.jsx";
 import TeamPanel from "./TeamPanel.jsx";
+import AlertBanner from "./AlertBanner.jsx";
 
 // First "Team N" name not already in use.
 function nextTeamName(teams) {
@@ -14,6 +15,7 @@ function nextTeamName(teams) {
 
 export default function Workspace({ onSessionExpired }) {
   const teamsRequest = useApi("/teams");
+  const alertsRequest = useApi("/alerts");
   const teams = teamsRequest.data || [];
   const [activeId, setActiveId] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -25,8 +27,9 @@ export default function Workspace({ onSessionExpired }) {
   const loadError = teamsRequest.error;
 
   useEffect(() => {
-    if (loadError?.status === 401) onSessionExpired();
-  }, [loadError, onSessionExpired]);
+    if (loadError?.status === 401 || alertsRequest.error?.status === 401)
+      onSessionExpired();
+  }, [loadError, alertsRequest.error, onSessionExpired]);
 
   // Runs one change, then reloads teams so the server stays the source of truth.
   async function mutate(request, message) {
@@ -39,6 +42,7 @@ export default function Workspace({ onSessionExpired }) {
       setActiveId(team?.id ?? null);
       setStatus(message);
       teamsRequest.reload();
+      alertsRequest.reload();
     } catch (error) {
       setError(error.message);
       if (error.status === 401) onSessionExpired();
@@ -79,6 +83,10 @@ export default function Workspace({ onSessionExpired }) {
     error || (loadError && loadError.status !== 401 ? loadError.message : "");
   return (
     <main className="arena-main">
+      <AlertBanner
+        request={alertsRequest}
+        onSessionExpired={onSessionExpired}
+      />
       <div className="workspace-banner">
         <p className="eyebrow">BUILD YOUR LINEUP</p>
         <p>Six slots. A world of possibilities.</p>

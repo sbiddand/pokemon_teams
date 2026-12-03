@@ -523,6 +523,90 @@ h2 {
   gap: 20px;
   margin-bottom: 28px;
 }
+.alert-banner {
+  border: 1px solid #626d32;
+  border-left: 4px solid var(--acid);
+  border-radius: 10px;
+  padding: 22px;
+  margin-bottom: 28px;
+  background: linear-gradient(125deg, #252b24, var(--panel));
+}
+.alert-banner-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.alert-banner .eyebrow {
+  margin: 0 0 8px;
+}
+.alert-banner h2 {
+  font-size: 1.5rem;
+  margin: 0;
+  text-transform: none;
+}
+.alert-found-at {
+  font-size: 0.875rem;
+  color: #c3c8b6;
+  margin: 10px 0 18px;
+}
+.alert-banner-header > button {
+  flex-shrink: 0;
+}
+.alert-teams {
+  display: grid;
+  gap: 8px;
+}
+.alert-teams details {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #171b1c;
+}
+.alert-teams summary {
+  cursor: pointer;
+  padding: 14px 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.alert-teams summary:focus-visible {
+  outline: 3px solid var(--acid);
+  outline-offset: 2px;
+}
+.alert-teams summary > span {
+  margin-left: 12px;
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+.alert-pokemon {
+  padding: 0 18px 14px;
+  margin: 0;
+  list-style: none;
+}
+.alert-pokemon h3 {
+  font-size: 1rem;
+  margin: 14px 0 6px;
+}
+.alert-pokemon ul {
+  padding-left: 20px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.alert-load-error {
+  margin-bottom: 24px;
+}
+@media (max-width: 600px) {
+  .alert-banner {
+    padding: 16px;
+  }
+  .alert-banner-header {
+    flex-direction: column;
+    gap: 0;
+  }
+  .alert-banner-header > button {
+    margin-bottom: 16px;
+  }
+}
 .workspace-banner p {
   margin: 0;
 }
