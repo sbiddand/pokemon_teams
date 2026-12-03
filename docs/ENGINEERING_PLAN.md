@@ -6,7 +6,7 @@ Deliver the Holocene case study in independently demonstrable PRs. The MVP is co
 
 - One user-visible behavior or infrastructure concern per PR; target 200–500 authored lines where practical. Split larger changes before adding unrelated features. Lockfiles are reviewed separately from source.
 - Each PR states the problem, resulting behavior, acceptance evidence, limitations, and **Decisions for Shiv**. Suggested defaults remain reversible until reviewed.
-- Branch from the preceding slice only when necessary; identify the dependency and target that branch so the diff stays small. Merge in order after human review. Do not auto-merge.
+- Branch from the preceding slice only when necessary; identify the dependency and target main so merging into an already-merged parent cannot strand changes. Review/merge in order; later diffs shrink as their parents land. Do not auto-merge.
 - Maintain the one-page README as the current design summary. Keep operational detail here and in DEVELOPMENT.md; update the AI contribution record honestly.
 - Every slice has a usable local demo, meaningful automated checks, and no dependence on live PokéAPI in tests. Never present a fixture result as a real upstream change.
 
@@ -23,7 +23,7 @@ Deliver the Holocene case study in independently demonstrable PRs. The MVP is co
 | 07. Alerts and catalogue maintenance | Task 2.2–2.4 | One grouped seven-day banner, per-profile event watermark, a general multi-Pokémon rewind command and weekly cron wrapper. | Rewind the saved copy, run real sync, show Ash's grouped alert, dismiss/reload, show Brock unaffected by dismissal and Misty with no alert, rerun with zero new events. |
 | 08. Deployment and submission | Deliverables, Task 3 | Public frontend/API, durable DB, configured scheduler, smoke checks, final concise README and rehearsal script. | Fresh checkout runs; public URL works in a clean browser; teams survive a service restart; scheduled scans have evidence; repository access is verified for reviewers. |
 
-**Current increment:** Task 2 is implemented on the simplified main after PR #7, in an independent arrow-control PR plus sync/API/UI/maintenance slices. See [TASK2.md](TASK2.md) for settled decisions and verification. That main does not include the earlier opponent generator/type storage; restoring counter-team integration remains necessary for the complete MVP. Public deployment remains slice 08.
+**Current increment:** Task 2 is merged. #15/#16 restore type storage and counter-team generation on the simplified backend; the combined implementation is verified locally. The original PDF audit is in [VALIDATION.md](VALIDATION.md). Public deployment and reviewer repository access remain slice 08.
 
 ## Architecture and boundaries
 
@@ -34,9 +34,9 @@ Keep modules small: API handlers read the database; the sync job is the only Pok
 Planned data model:
 
 - `Profile`: immutable ID and normalized, unique username. `DemoSession`: opaque session reference, profile ID and expiry.
-- `Pokemon`: upstream ID, name, type slots, six base stats, sprite reference and normalized snapshot/version. `Type`: effectiveness relationships used by scoring.
+- `Pokemon`: upstream ID, name, type slots, six base stats and sprite reference. `TypeChart`: outgoing effectiveness multipliers used by scoring. The rows themselves are the comparison baseline.
 - `Team`: ID, profile ID and name. `TeamMember`: team ID, explicit position and Pokémon ID. Replace membership atomically; preserve order across reads.
-- `ChangeEvent`: autoincrement ID, Pokémon ID, field, JSON old/new values and indexed UTC detection time. `Profile.alerts_seen_through`: the sole dismissal state. No snapshot, alert, dismissal or ScanRun table is added. The CLI prints run counts and cron captures start/end/exit status. Relevance uses current team membership; future type-relation storage must propagate relevant changes too.
+- `ChangeEvent`: autoincrement ID, Pokémon ID, field, JSON old/new values and indexed UTC detection time. `Profile.alerts_seen_through`: the sole dismissal state. No snapshot, alert, dismissal or ScanRun table is added. The CLI prints run counts and cron captures start/end/exit status. Relevance uses current team membership; type-relation changes propagate to affected attacking/defending Pokémon.
 
 Use migrations before changing the schema of a deployed database. SQLite works for this low-write, single-instance MVP; use PostgreSQL when hosting requires multiple writers/instances. Confirm a persistent volume before choosing a host, then test restart durability and backup/restore. A serverless ephemeral filesystem does not satisfy persistence.
 
