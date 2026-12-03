@@ -4,6 +4,7 @@ import { useApi } from "./useApi.js";
 import Catalog from "./Catalog.jsx";
 import TeamPanel from "./TeamPanel.jsx";
 import AlertBanner from "./AlertBanner.jsx";
+import OpponentPanel from "./OpponentPanel.jsx";
 
 // First "Team N" name not already in use.
 function nextTeamName(teams) {
@@ -120,6 +121,13 @@ export default function Workspace({ onSessionExpired }) {
           <p className="save-status" role="status">
             {busy ? "Saving or loading…" : status}
           </p>
+          <OpponentPanel
+            key={JSON.stringify(selected)}
+            team={selected}
+            onSave={create}
+            disabled={busy}
+            onSessionExpired={onSessionExpired}
+          />
         </aside>
       </div>
     </main>
