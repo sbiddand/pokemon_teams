@@ -9,7 +9,7 @@ Keep this record factual as work progresses. A generated implementation is not e
 | Foundation | Codex implemented the React/FastAPI/SQLite scaffold, profile sessions, tests and CI configuration, and ran local checks. | Shiv authorized independent implementation; code and assumptions await PR review. |
 | Species uniqueness | AI initially proposed allowing duplicate Pokémon because the brief did not prohibit them. | Shiv challenged the gameplay assumption and **overrode the AI's default**: one Pokémon per species per team, including alternate forms. Different evolutions remain distinct; opposing teams may share species. |
 | Confirmed scope | Codex proposed case-insensitive 3–24-character usernames, heuristic difficulty labels and no playable battle simulator. | Shiv approved the username policy, heuristic labels and no-simulator scope. Scoring details and weights still need review. |
-
 | Task 1 catalogue and teams | Codex implemented caching, roster browsing, team CRUD/reordering, species validation and tests. | Shiv explicitly overrode the initial AI duplicate policy; code review remains pending. |
+| Review and simplification | Claude reviewed the codebase, replaced request-time PokéAPI fetching with a sync job and `Pokemon` table, removed revision checks, added a `useApi` hook, fixed the rename and naming bugs and added tests. | Shiv requested the review and approved the simplifications; PR review pending. |
 
 Record implementation and testing assistance in the relevant PR and update this file when that slice is ready. Do not claim independent authorship or completed human review unless it occurred.

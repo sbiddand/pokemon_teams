@@ -11,7 +11,7 @@ from app.models import DemoSession
 
 def test_profile_and_session_survive_restart(database_url):
     with TestClient(create_app(database_url)) as first:
-        assert first.get("/api/health").json() == {"status": "ok"}
+        assert first.get("/api/health").json() == {"status": "ok", "pokemon": 0}
         response = first.post("/api/session", json={"username": " Ash "})
         profile = response.json()
         cookie = first.cookies.get(COOKIE)
@@ -44,6 +44,10 @@ def test_expired_session_rejected(trainer):
         db.add(session)
         db.commit()
     assert trainer.get("/api/me").status_code == 401
+    # Entering again replaces the expired session instead of accumulating rows.
+    assert trainer.post("/api/session", json={"username": "ash"}).status_code == 200
+    with Session(trainer.app.state.engine) as db:
+        assert len(db.exec(select(DemoSession)).all()) == 1
 
 
 def test_missing_session_rejected(client):

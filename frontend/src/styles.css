@@ -577,6 +577,7 @@ h2 {
 .team-name .button,
 .team-picker .button {
   padding: 10px 12px;
+  white-space: nowrap;
 }
 .team-slots {
   list-style: none;

@@ -1,86 +1,66 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import { useApi } from "./useApi.js";
 import Catalog from "./Catalog.jsx";
 import TeamPanel from "./TeamPanel.jsx";
 
+// First "Team N" name not already in use.
+function nextTeamName(teams) {
+  const names = new Set(teams.map((team) => team.name));
+  let number = 1;
+  while (names.has(`Team ${number}`)) number += 1;
+  return `Team ${number}`;
+}
+
 export default function Workspace({ onSessionExpired }) {
-  const [teams, setTeams] = useState([]);
+  const teamsRequest = useApi("/teams");
+  const teams = teamsRequest.data || [];
   const [activeId, setActiveId] = useState(null);
-  const [busy, setBusy] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const selected = teams.find((team) => team.id === activeId) || null;
+  const selected =
+    teams.find((team) => team.id === activeId) || teams[0] || null;
+  const busy = saving || teamsRequest.loading;
+  const loadError = teamsRequest.error;
 
   useEffect(() => {
-    const controller = new AbortController();
-    api("/teams", { signal: controller.signal })
-      .then((teams) => {
-        if (!controller.signal.aborted) {
-          setTeams(teams);
-          setActiveId(teams[0]?.id || null);
-        }
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") setError(error.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
-    return () => controller.abort();
-  }, []);
+    if (loadError?.status === 401) onSessionExpired();
+  }, [loadError, onSessionExpired]);
 
-  async function mutate(operation) {
+  // Runs one change, then reloads teams so the server stays the source of truth.
+  async function mutate(request, message) {
     if (busy) return;
-    setBusy(true);
+    setSaving(true);
     setError("");
     setStatus("");
     try {
-      await operation();
-      setStatus("Team saved.");
+      const team = await request();
+      setActiveId(team?.id ?? null);
+      setStatus(message);
+      teamsRequest.reload();
     } catch (error) {
       setError(error.message);
       if (error.status === 401) onSessionExpired();
-      if (error.status === 409) {
-        try {
-          setTeams(await api("/teams"));
-        } catch {
-          setError("Could not reload teams. Refresh and try again.");
-        }
-      }
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
-
-  function replace(team) {
-    setTeams((current) => [
-      team,
-      ...current.filter((item) => item.id !== team.id),
-    ]);
-    setActiveId(team.id);
-  }
-  function create(name = "New team", ids = []) {
-    return mutate(async () =>
-      replace(
-        await api("/teams", {
-          method: "POST",
-          body: JSON.stringify({ name, pokemon_ids: ids }),
-        }),
-      ),
+  function create(name = nextTeamName(teams), ids = []) {
+    const body = JSON.stringify({ name, pokemon_ids: ids });
+    return mutate(
+      () => api("/teams", { method: "POST", body }),
+      "Team created.",
     );
   }
   function save(pokemon, name = selected.name) {
-    return mutate(async () =>
-      replace(
-        await api(`/teams/${selected.id}`, {
-          method: "PUT",
-          body: JSON.stringify({
-            name,
-            pokemon_ids: pokemon.map((p) => p.id),
-            revision: selected.revision,
-          }),
-        }),
-      ),
+    const body = JSON.stringify({
+      name,
+      pokemon_ids: pokemon.map((p) => p.id),
+    });
+    return mutate(
+      () => api(`/teams/${selected.id}`, { method: "PUT", body }),
+      "Team saved.",
     );
   }
   function add(pokemon) {
@@ -89,25 +69,23 @@ export default function Workspace({ onSessionExpired }) {
       : create("My first team", [pokemon.id]);
   }
   function removeTeam() {
-    return mutate(async () => {
-      await api(`/teams/${selected.id}?revision=${selected.revision}`, {
-        method: "DELETE",
-      });
-      const remaining = teams.filter((team) => team.id !== selected.id);
-      setTeams(remaining);
-      setActiveId(remaining[0]?.id || null);
-    });
+    return mutate(
+      () => api(`/teams/${selected.id}`, { method: "DELETE" }),
+      "Team deleted.",
+    );
   }
 
+  const shownError =
+    error || (loadError && loadError.status !== 401 ? loadError.message : "");
   return (
     <main className="arena-main">
       <div className="workspace-banner">
         <p className="eyebrow">BUILD YOUR LINEUP</p>
         <p>Six slots. A world of possibilities.</p>
       </div>
-      {error && (
+      {shownError && (
         <p role="alert" className="error">
-          {error}
+          {shownError}
         </p>
       )}
       <div className="workspace-grid">
@@ -118,13 +96,15 @@ export default function Workspace({ onSessionExpired }) {
         />
         <aside className="team-sidebar">
           <TeamPanel
+            // A new key resets the panel's form state when another team is selected.
+            key={selected?.id ?? "none"}
             teams={teams}
             selected={selected}
             onSelect={(id) => {
               setActiveId(id);
               setStatus("");
             }}
-            onCreate={create}
+            onCreate={() => create()}
             onSave={save}
             onDelete={removeTeam}
             busy={busy}

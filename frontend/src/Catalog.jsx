@@ -1,36 +1,21 @@
-import { useEffect, useState } from "react";
-import { api } from "./api.js";
+import { useState } from "react";
+import { useApi } from "./useApi.js";
 import PokemonCard from "./PokemonCard.jsx";
+
+const LIMIT = 24;
 
 export default function Catalog({ onAdd, full = false, selectedSpecies = [] }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
-  const [page, setPage] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
-  const limit = 24;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    api(
-      `/pokemon?q=${encodeURIComponent(query)}&offset=${offset}&limit=${limit}`,
-      { signal: controller.signal },
-    )
-      .then((data) => {
-        if (!controller.signal.aborted) setPage(data);
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") setError(error.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [query, offset, retry]);
+  const {
+    data: page,
+    error,
+    loading,
+    reload,
+  } = useApi(
+    `/pokemon?q=${encodeURIComponent(query)}&offset=${offset}&limit=${LIMIT}`,
+  );
 
   function submit(event) {
     event.preventDefault();
@@ -66,8 +51,8 @@ export default function Catalog({ onAdd, full = false, selectedSpecies = [] }) {
       </form>
       {error ? (
         <div className="error" role="alert">
-          {error}{" "}
-          <button className="button subtle" onClick={() => setRetry(retry + 1)}>
+          {error.message}{" "}
+          <button className="button subtle" onClick={reload}>
             Retry catalogue
           </button>
         </div>
@@ -91,26 +76,28 @@ export default function Catalog({ onAdd, full = false, selectedSpecies = [] }) {
             </div>
           ) : (
             <p className="empty">
-              No Pokémon found. Try another name or number.
+              {query
+                ? "No Pokémon found. Try another name or number."
+                : "The catalogue is empty. Run the sync job on the server."}
             </p>
           )}
           <nav className="pagination" aria-label="Catalogue pages">
             <button
               className="button subtle"
-              onClick={() => setOffset(Math.max(0, offset - limit))}
+              onClick={() => setOffset(Math.max(0, offset - LIMIT))}
               disabled={offset === 0}
             >
               Previous
             </button>
             <span>
               {page?.total
-                ? `${offset + 1}–${Math.min(offset + limit, page.total)} of ${page.total}`
+                ? `${offset + 1}–${Math.min(offset + LIMIT, page.total)} of ${page.total}`
                 : "0 results"}
             </span>
             <button
               className="button subtle"
-              onClick={() => setOffset(offset + limit)}
-              disabled={!page || offset + limit >= page.total}
+              onClick={() => setOffset(offset + LIMIT)}
+              disabled={!page || offset + LIMIT >= page.total}
             >
               Next
             </button>
