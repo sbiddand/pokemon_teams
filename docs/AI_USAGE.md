@@ -17,3 +17,5 @@ Task 2 change detection: Codex implemented the global field-level change log, fu
 Record implementation and testing assistance in the relevant PR and update this file when that slice is ready. Do not claim independent authorship or completed human review unless it occurred.
 
 Task 2 alerts API: Codex implemented current-team grouping, the seven-day window and a per-profile event watermark with integration tests. Shiv explicitly confirmed stats/types/name as alert-worthy; species ID and sprite URL remain recorded only. The one-banner/watermark design comes from Shiv's final brief; human code review remains pending.
+
+Task 2 banner: Codex implemented the summary, expandable teams, local-time detection wording, dismissal and retries, plus frontend interaction tests. The visual design extends the existing app; the behavior follows Shiv's final brief. Human review remains pending.
