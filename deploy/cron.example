@@ -1,0 +1,5 @@
+# Every Monday at 09:00 in the host's local timezone.
+# Replace paths; create the log directory first. Use the same DATABASE_URL as the API.
+# The wrapper defaults to this checkout's backend/data/pokemon.db and backend/.venv/bin/python.
+# Supply DATABASE_URL and POKEMON_PYTHON explicitly when the server uses different settings.
+0 9 * * 1 /bin/sh /absolute/path/to/pokemon_teams/scripts/sync-weekly.sh >> /absolute/path/to/pokemon_teams/backend/data/sync-cron.log 2>&1
