@@ -22,6 +22,13 @@ vi.mock("./Catalog.jsx", () => ({
 function serve(teams) {
   api.mockImplementation(async (path, { method = "GET", body } = {}) => {
     const data = body && JSON.parse(body);
+    if (path === "/alerts")
+      return {
+        teams: [],
+        pokemon_count: 0,
+        latest_event_id: 0,
+        detected_at: null,
+      };
     if (method === "GET") return teams;
     if (method === "POST") {
       const team = {

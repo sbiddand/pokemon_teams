@@ -50,6 +50,16 @@ Run it once before first use and then on a schedule. The Task 2 change scanner w
 
 ## Configuration and data
 
+Task 2 adds `Profile.alerts_seen_through`. `create_all` cannot add this column to an existing table. There is no deployed database yet: delete the local disposable database, rerun `python -m app.sync`, and recreate demo profiles/teams. Stop the API first. This loses the local profiles, teams and sessions, so export anything you need before resetting. Do not use this procedure for a future deployed database; use a migration instead.
+
+```sh
+# From backend/, for the default local database only, after stopping the API:
+rm data/pokemon.db
+python -m app.sync
+```
+
+If `DATABASE_URL` is set, reset the database at that configured path instead of assuming the default. The implementation can also be evaluated against a new database path while preserving the old one.
+
 - `DATABASE_URL`: defaults to `sqlite:///./data/pokemon.db`, relative to the backend working directory. For deployment use an absolute durable path such as `sqlite:////data/pokemon.db`. The app and the sync job read the same variable.
 - `COOKIE_SECURE=1`: required when hosting over HTTPS; leave unset for local HTTP. Sessions expire after seven days and are revoked on sign-out; expired sessions are removed when a trainer enters. Tokens are stored hashed in SQLite.
 - The schema is created with SQLModel `create_all`, which does not alter existing tables. Before the first public deployment this is acceptable: after a schema change, delete the local `data/pokemon.db` and run the sync again. Introduce migrations before any schema change to a deployed database.

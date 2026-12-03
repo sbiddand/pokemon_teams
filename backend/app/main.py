@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlmodel import SQLModel, select
 
 from .catalog import router as catalog_router
+from .alerts import router as alerts_router
 from .db import DEFAULT_DATABASE_URL, Database, make_engine
 from .identity import router as identity_router
 from .models import Pokemon
@@ -29,7 +30,7 @@ def create_app(database_url: str | None = None, *, secure_cookie: bool | None = 
     app = FastAPI(title="Pokémon Team Builder", lifespan=lifespan)
     app.state.engine = engine
     app.state.secure_cookie = os.getenv("COOKIE_SECURE") == "1" if secure_cookie is None else secure_cookie
-    for router in (identity_router, catalog_router, teams_router):
+    for router in (identity_router, catalog_router, teams_router, alerts_router):
         app.include_router(router)
 
     @app.get("/api/health")

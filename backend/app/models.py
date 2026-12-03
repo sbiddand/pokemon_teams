@@ -14,6 +14,7 @@ class Profile(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     username: str = Field(unique=True, index=True, max_length=24)
     created_at: int = Field(default_factory=lambda: int(time.time()))
+    alerts_seen_through: int = 0
 
 
 class DemoSession(SQLModel, table=True):
