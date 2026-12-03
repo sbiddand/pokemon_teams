@@ -16,6 +16,19 @@ ROSTER = {
     10034: ("charizard-mega-x", ["fire", "dragon"], 100, 6),
 }
 
+RELATIONS = {
+    'fire': (['grass','ice','bug','steel'], ['fire','water','rock','dragon'], []),
+    'water': (['fire','ground','rock'], ['water','grass','dragon'], []),
+    'grass': (['water','ground','rock'], ['fire','grass','poison','flying','bug','dragon','steel'], []),
+    'electric': (['water','flying'], ['electric','grass','dragon'], ['ground']),
+    'normal': ([], ['rock','steel'], ['ghost']),
+    'ground': (['fire','electric','poison','rock','steel'], ['grass','bug'], ['flying']),
+    'flying': (['grass','fighting','bug'], ['electric','rock','steel'], []),
+    'rock': (['fire','ice','flying','bug'], ['fighting','ground','steel'], []),
+    'poison': (['grass','fairy'], ['poison','ground','rock','ghost'], ['steel']),
+    'psychic': (['fighting','poison'], ['psychic','steel'], ['dark']),
+}
+
 
 def pokemon_payload(pokemon_id):
     name, types, value, species_id = ROSTER[pokemon_id]
@@ -30,6 +43,14 @@ def mock_client(requests):
     def handle(request):
         requests.append(str(request.url))
         path = request.url.path.rstrip('/').split('/')[-1]
+        if '/type/' in request.url.path:
+            double, half, zero = RELATIONS.get(path, ([], [], []))
+            return httpx.Response(200, json={'damage_relations': {
+                'double_damage_to':[{'name':name} for name in double],
+                'half_damage_to':[{'name':name} for name in half],
+                'no_damage_to':[{'name':name} for name in zero]},
+                'pokemon':[{'pokemon':{'url':f'https://pokeapi.co/api/v2/pokemon/{pid}/'}}
+                           for pid,value in ROSTER.items() if path in value[1]]})
         if path == "pokemon":
             offset = int(request.url.params.get("offset", 0))
             rows = list(ROSTER.items())[offset:offset + 5]

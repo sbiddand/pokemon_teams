@@ -1,18 +1,18 @@
 # Pokémon Team Builder
 
-**Status:** profile entry, catalogue and saved teams implemented. Matchups and change alerts are next. [Run and test](docs/DEVELOPMENT.md) · [Engineering plan](docs/ENGINEERING_PLAN.md).
+**Status:** Task 1 implemented locally: username profiles, full catalogue, saved teams and difficulty-based opponents. Task 2 change alerts and public deployment remain. [Run and test](docs/DEVELOPMENT.md) · [Demo](docs/DEMO.md) · [Engineering plan](docs/ENGINEERING_PLAN.md).
 
-Browse all Pokémon with names, types, stats, and sprites; create, edit, delete, and reorder saved teams of up to six; generate equally sized opponents; and surface relevant data changes.
+Browse Pokémon with names, types, six base stats and sprites; create, rename, delete and reorder multiple teams of up to six; generate and save equally sized opponents.
 
 ## Stack and tradeoffs
 
-- **Python + FastAPI:** testable scoring/scanning modules behind a validated API; backend-enforced team constraints and persistence.
-- **React (JavaScript) + Vite:** interactive roster selection and animation in a client-rendered app. Server rendering is unnecessary for this prototype. [React guidance](https://react.dev/learn/build-a-react-app-from-scratch).
-- **SQLite via SQLModel:** minimal-setup relational storage for profiles, teams, ordered members, snapshots, and changes. Deploy one backend instance with durable disk storage and backups. SQLite serializes writes; consider PostgreSQL for multiple instances or sustained concurrent writes. [FastAPI database guide](https://fastapi.tiangolo.com/tutorial/sql-databases/), [SQLite tradeoffs](https://www.sqlite.org/whentouse.html).
+- **Python + FastAPI:** validated APIs and a pure, testable scoring module; server-enforced team rules and ownership checks.
+- **React (JavaScript) + Vite:** interactive character selection in a client-rendered app; server rendering adds little here. [React guidance](https://react.dev/learn/build-a-react-app-from-scratch).
+- **SQLite via SQLModel:** low setup cost for profiles, ordered teams and cached PokéAPI snapshots. Deploy one backend with durable storage and backups; move to PostgreSQL for multiple instances or sustained concurrent writes. [SQLite tradeoffs](https://www.sqlite.org/whentouse.html).
 
 ## Experience: choose your fighters
 
-Inspired by Super Smash Bros., Tekken, and Street Fighter: character selection, expressive feedback, a six-slot team dock, and a dramatic “VS” reveal. Team building should feel like preparing for a match. Preserve readable stats, mobile/keyboard access, and reduced-motion support. Cheesy arcade music is final polish: opt-in, with mute/volume controls. A playable battle simulator is outside the proposed initial scope.
+Inspired by Super Smash Bros., Tekken and Street Fighter: character selection, a six-slot team dock and a “VS” reveal, with readable stats, mobile layout and keyboard reorder controls. Optional music is later polish. Shiv approved excluding a playable battle simulator from the MVP.
 
 ## Clarifications that shaped the design
 
@@ -27,16 +27,16 @@ Inspired by Super Smash Bros., Tekken, and Street Fighter: character selection, 
 
 Username-only entry does not prove ownership: anyone entering that name can access the profile. Store relationships against immutable internal user IDs; usernames are labels.
 
-For production, use a managed identity provider, map verified identities to internal IDs, establish secure expiring sessions, and check team/alert ownership on every request. Include recovery, login throttling, and authorization tests. Reset demo profiles or verify ownership separately before migration; matching usernames cannot authorize account linking. [OWASP authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) and [authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
+For production, map verified identities from a managed provider to internal IDs; use secure expiring sessions, recovery, throttling and ownership checks on every team/alert request. Reset demo profiles or verify ownership separately before migration; matching usernames cannot authorize account linking. [OWASP authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html).
 
-## Matchup design: proposed model
+## Matchup design: implemented, provisional model
 
-Easy favors the player; Medium targets balance; Hard favors the opponent. Propose scoring type advantage, defensive coverage, and base stats, selecting equal-sized opponents within difficulty bands, and explaining strengths/weaknesses. Labels represent heuristic difficulty, not measured win probabilities or guaranteed optimal teams. Weights, search strategy, duplicate rules, and calibration examples remain open.
+Easy selects low opponent scores; Medium selects scores nearest zero; Hard selects high scores. The score combines type pressure (60%), base-stat total (30%) and speed (10%) across player matchups. Search is bounded to at most 78 candidates, enforces species uniqueness and explains each choice. These are **heuristics, not calibrated win probabilities or battle-optimal teams**. Weights, sampling and examples await Shiv's review; [formula and limitations](docs/MATCHUPS.md).
 
 ## Change alerts and evidence
 
-Propose a scheduled backend job comparing normalized snapshots of every upstream field used, including scoring's type relations. First scan establishes a baseline; subsequent differences record before/after values and detection times. Alert profiles with affected saved Pokémon for seven days after detection; this timestamp does not claim when upstream editing occurred.
+Task 2 will compare normalized snapshots of every consumed upstream field, including type relations. First scan establishes a baseline; later differences record before/after values and detection times. Show relevant changes for seven days after detection, without claiming an upstream edit time. Current caching does not yet refresh or detect changes.
 
-Demonstrate fixture changes through the real scanner/alert pipeline without duplicate events on repeat scans. Validate team limits, order persistence, profile isolation, difficulty behavior, and the seven-day boundary. Cadence and hosting remain open.
+Demonstrate labeled fixture changes through the real scanner/alert pipeline, proving repeat scans do not duplicate events. Cadence and hosting remain open.
 
-**Before submission:** complete remaining slices and verify the public deployment. **AI assistance:** [contribution record](docs/AI_USAGE.md); human review is pending.
+**Evidence:** 35 backend tests, 10 frontend tests, production build and live browser checks. **AI assistance:** [contribution record](docs/AI_USAGE.md); code review is pending. Complete Task 2 and verify deployment before submission.

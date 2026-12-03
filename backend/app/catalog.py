@@ -98,6 +98,29 @@ class Catalog:
         with ThreadPoolExecutor(max_workers=6) as pool:
             return list(pool.map(self.pokemon, ids))
 
+    def type_data(self, name):
+        def load():
+            raw = self.fetch(f"type/{name}/")
+            relations = raw["damage_relations"]
+            return {"name": name, "relations": {
+                key: [item["name"] for item in relations[key]]
+                for key in ("double_damage_to", "half_damage_to", "no_damage_to")},
+                "pokemon_ids": sorted({resource_id(item["pokemon"]["url"]) for item in raw["pokemon"]})}
+        return self.cached(f"type/{name}", load)
+
+    def opponent_data(self, player_ids):
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            types = list(pool.map(self.type_data, TYPES))
+        # Four evenly spaced IDs per type keep first-use latency and upstream traffic bounded.
+        # The same pool is used for every difficulty; it is not the complete search space.
+        ids = set(player_ids)
+        allowed = {entry["id"] for entry in self.index()}
+        for kind in types:
+            members = [pid for pid in kind["pokemon_ids"] if pid in allowed]
+            if members:
+                ids.update(members[round(i * (len(members) - 1) / 3)] for i in range(4))
+        return self.many(sorted(ids)), {kind["name"]: kind["relations"] for kind in types}
+
 
 @router.get("/pokemon")
 def list_pokemon(request: Request, q: str = Query("", max_length=80),
