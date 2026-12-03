@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api.js";
 import PokemonCard from "./PokemonCard.jsx";
 
-export default function Catalog({ onAdd, full = false }) {
+export default function Catalog({ onAdd, full = false, selectedSpecies = [] }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
@@ -85,6 +85,7 @@ export default function Catalog({ onAdd, full = false }) {
                   pokemon={pokemon}
                   onAdd={onAdd}
                   disabled={full}
+                  alreadySelected={selectedSpecies.includes(pokemon.species_id)}
                 />
               ))}
             </div>

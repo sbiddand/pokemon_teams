@@ -10,7 +10,12 @@ const LABELS = {
 };
 export const displayName = (name) => name.replaceAll("-", " ");
 
-export default function PokemonCard({ pokemon, onAdd, disabled = false }) {
+export default function PokemonCard({
+  pokemon,
+  onAdd,
+  disabled = false,
+  alreadySelected = false,
+}) {
   const [broken, setBroken] = useState(false);
   return (
     <article className={`pokemon-card type-${pokemon.types[0]}`}>
@@ -58,11 +63,15 @@ export default function PokemonCard({ pokemon, onAdd, disabled = false }) {
       {onAdd && (
         <button
           className="button add-button"
-          disabled={disabled}
+          disabled={disabled || alreadySelected}
           onClick={() => onAdd(pokemon)}
-          aria-label={`Add ${displayName(pokemon.name)} to team`}
+          aria-label={
+            alreadySelected
+              ? `${displayName(pokemon.name)} already on team`
+              : `Add ${displayName(pokemon.name)} to team`
+          }
         >
-          Add to team
+          {alreadySelected ? "Already on team" : "Add to team"}
         </button>
       )}
     </article>
