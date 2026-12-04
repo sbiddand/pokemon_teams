@@ -312,8 +312,19 @@ h2 {
 }
 .pokemon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  /* Column counts divide the 24-card page into complete rows. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+@media (min-width: 1300px) {
+  .pokemon-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1800px) {
+  .pokemon-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 .pokemon-card {
   background: linear-gradient(
