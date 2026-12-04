@@ -279,6 +279,6 @@ It runs in your browser, using numbers already on screen. It added no server cod
 | 2.2 Alert users whose teams changed in the last week | ✅ |
 | 2.3 Demo the alerts | ✅ `rewind`, then `sync` |
 | Bonus: battle simulation between your team and the challenger | ✅ |
-| 3 One-page README, live site, shared code | ✅ README and site · ⬜ repo still private |
+| 3 One-page README, live site, shared code | ✅ README and site · ✅ repo is public |
 
 More: [Setup and tests](docs/DEVELOPMENT.md) · [Deployment](docs/DEPLOYMENT.md) · [How I used AI](docs/AI_USAGE.md)
