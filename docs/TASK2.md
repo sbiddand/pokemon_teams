@@ -61,14 +61,10 @@ Demo profiles: Ash has Pikachu, Squirtle and Geodude on Team A and Squirtle, Bul
 3. Brock still sees Pikachu's change; Misty sees nothing.
 4. Run the sync again: zero new events.
 
-The December 3 rehearsal restored Pikachu Speed 80 → 90 and Squirtle Attack 40 → 48, recording two events. These are observations of real data at that time, not fixed expectations.
-
-Evidence: a [59-second terminal replay](task2-cli-demo.mp4) and its [transcript](task2-cli-demo-transcript.txt) of real CLI and API output, captured at 20:18 UTC on December 3. They show the command's earlier name, `app.demo rewind`; use `app.rewind` now. Browser checks of the Ash/Brock/Misty flow, including the expanded banner at 390 × 844 with no overflow or console errors, were run separately.
+On the live server, run the same commands inside the app container by starting each with `docker compose exec -T app` ([DEPLOYMENT.md](DEPLOYMENT.md#updates-rollback-and-cli-demonstration)).
 
 ## Weekly schedule
 
-Run one cron job on the same host and disk as the API. [`deploy/cron.example`](../deploy/cron.example) runs [`scripts/sync-weekly.sh`](../scripts/sync-weekly.sh) every Monday at 09:00 host time. The wrapper defaults to this checkout's `backend/.venv/bin/python` and `backend/data/pokemon.db`; set `POKEMON_PYTHON` and `DATABASE_URL` if the API uses others. It runs the full sync and logs UTC start, finish and exit status.
+On the live server, cron runs the full sync every Monday at 14:00 UTC, through [`deploy/job.sh`](../deploy/job.sh) inside the app's Docker image. Setup and checks are in [DEPLOYMENT.md](DEPLOYMENT.md#weekly-sync-and-daily-backups).
 
-To install: copy the example, replace the absolute paths, create the log directory, add the line with `crontab -e`, run the wrapper once by hand, then confirm a cron-launched run in the log.
-
-Local evidence: on December 3, cron ran the wrapper at 20:12 UTC and finished at 20:14:38 UTC with 1,351 Pokémon fetched, no changes or failures, and exit 0. (macOS needed cron to be granted Full Disk Access first.) A scheduled run on the production host is still a deployment check.
+On a server without Docker, [`deploy/cron.example`](../deploy/cron.example) runs [`scripts/sync-weekly.sh`](../scripts/sync-weekly.sh) weekly. The wrapper uses this checkout's `backend/.venv/bin/python` and `backend/data/pokemon.db` unless `POKEMON_PYTHON` or `DATABASE_URL` say otherwise, and logs the start, finish and exit status. Run it once by hand, then confirm one cron-launched run in its log.

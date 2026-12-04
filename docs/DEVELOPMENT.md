@@ -59,7 +59,7 @@ Rewind makes no network requests and records no change events; the next sync com
 - `DATABASE_URL` defaults to `sqlite:///./data/pokemon.db`, relative to `backend/`. In production, use an absolute path on a durable disk, such as `sqlite:////data/pokemon.db`. The API, sync and rewind all read it.
 - `COOKIE_SECURE=1` is required behind HTTPS; leave it unset for local HTTP. Sessions last seven days, are revoked on sign-out, and are stored as token hashes. Expired sessions are removed when a trainer enters.
 
-The schema is created with SQLModel `create_all`, which adds new tables but never changes existing ones. A local database created before `Profile.alerts_seen_through` existed must be reset: stop the API, delete the database file (`data/pokemon.db` by default, or the path in `DATABASE_URL`), run `python -m app.sync`, and recreate demo profiles and teams. Add migrations before changing the schema of a deployed database.
+The schema is created with SQLModel `create_all`, which adds new tables but never changes existing ones. After a change to an existing table, stop the API, delete the database file (`data/pokemon.db` by default, or the path in `DATABASE_URL`) and run `python -m app.sync` again. Add migrations before changing the schema of a deployed database.
 
 Profiles are a deliberate demo mechanism, not authentication: entering an existing username opens that profile. The production identity plan is in the README.
 
