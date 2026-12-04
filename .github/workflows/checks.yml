@@ -26,6 +26,8 @@ jobs:
       - run: npm install -g pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
         working-directory: frontend
+      - run: pnpm exec prettier --check src
+        working-directory: frontend
       - run: pnpm test
         working-directory: frontend
       - run: pnpm build

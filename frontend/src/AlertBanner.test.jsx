@@ -24,8 +24,18 @@ const summary = {
           id: 25,
           name: "pikachu",
           changes: [
-            { field: "stats.speed", old: 80, new: 90, detected_at: "2026-12-03T19:00:00Z" },
-            { field: "types", old: ["electric"], new: ["electric", "flying"], detected_at: "2026-12-03T19:04:00Z" },
+            {
+              field: "stats.speed",
+              old: 80,
+              new: 90,
+              detected_at: "2026-12-03T19:00:00Z",
+            },
+            {
+              field: "types",
+              old: ["electric"],
+              new: ["electric", "flying"],
+              detected_at: "2026-12-03T19:04:00Z",
+            },
           ],
         },
       ],
@@ -39,10 +49,19 @@ function Harness() {
 
 it("labels type-chart changes with attack direction and multipliers", async () => {
   const changed = structuredClone(summary);
-  changed.teams[0].pokemon[0].changes = [{ field: "type_chart.fire.water", old: 0.5, new: 2, detected_at: summary.detected_at }];
+  changed.teams[0].pokemon[0].changes = [
+    {
+      field: "type_chart.fire.water",
+      old: 0.5,
+      new: 2,
+      detected_at: summary.detected_at,
+    },
+  ];
   api.mockResolvedValue(changed);
   render(<Harness />);
-  expect(await screen.findByText("Fire → Water effectiveness 0.5× → 2×")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Fire → Water effectiveness 0.5× → 2×"),
+  ).toBeInTheDocument();
 });
 
 it("shows one summary, the local detection time and expandable changes", async () => {
@@ -81,7 +100,10 @@ it("distinguishes repeated identical changes using each event's local date and t
   const timestamps = ["2026-12-03T19:58:19Z", "2026-12-03T20:18:02Z"];
   repeated.detected_at = timestamps[1];
   repeated.teams[0].pokemon[0].changes = timestamps.map((detected_at) => ({
-    field: "stats.attack", old: 40, new: 48, detected_at,
+    field: "stats.attack",
+    old: 40,
+    new: 48,
+    detected_at,
   }));
   api.mockResolvedValue(repeated);
   render(<Harness />);
@@ -90,10 +112,16 @@ it("distinguishes repeated identical changes using each event's local date and t
   const dates = rows.map((row) => row.closest("li").querySelector("time"));
   timestamps.forEach((timestamp, index) => {
     expect(dates[index]).toHaveAttribute("dateTime", timestamp);
-    expect(dates[index]).toHaveTextContent(new Date(timestamp).toLocaleString(undefined, {
-      month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-      second: "2-digit", timeZoneName: "short",
-    }));
+    expect(dates[index]).toHaveTextContent(
+      new Date(timestamp).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+      }),
+    );
   });
   expect(dates[0].textContent).not.toBe(dates[1].textContent);
 });

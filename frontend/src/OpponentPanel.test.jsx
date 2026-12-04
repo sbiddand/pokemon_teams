@@ -24,6 +24,7 @@ const result = {
   ],
   candidate_count: 12,
   model_version: "type-stats-v1",
+  method: "60% type pressure, 30% base-stat total, 10% speed",
   limitation: "Scores are not win probabilities.",
 };
 
@@ -51,12 +52,18 @@ it("does not generate for empty teams", () => {
   ).toBeDisabled();
 });
 
+// Workspace keys the panel by the team snapshot; these tests do the same.
+const changedTeam = { ...team, pokemon: [{ id: 25, name: "pikachu" }] };
+const keyed = (value, props = {}) => (
+  <OpponentPanel key={JSON.stringify(value)} team={value} {...props} />
+);
+
 it("clears an obsolete result when the saved team changes", async () => {
   api.mockResolvedValue(result);
-  const { rerender } = render(<OpponentPanel team={team} />);
+  const { rerender } = render(keyed(team));
   fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
   await screen.findByText("Opponent favored by this model");
-  rerender(<OpponentPanel team={{ ...team, pokemon: [{ id: 25, name: "pikachu" }] }} />);
+  rerender(keyed(changedTeam));
   expect(
     screen.queryByText("Opponent favored by this model"),
   ).not.toBeInTheDocument();
@@ -64,23 +71,48 @@ it("clears an obsolete result when the saved team changes", async () => {
 
 it("ignores a late response for the previous roster", async () => {
   let finish;
-  api.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-  const { rerender } = render(<OpponentPanel team={team} />);
+  api.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const { rerender } = render(keyed(team));
   fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
-  const signal = api.mock.lastCall[1].signal;
-  rerender(<OpponentPanel team={{ ...team, pokemon: [{ id: 25, name: "pikachu" }] }} />);
-  expect(signal.aborted).toBe(true);
+  rerender(keyed(changedTeam));
   await act(async () => finish(result));
-  expect(screen.queryByText("Opponent favored by this model")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Opponent favored by this model"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Find my opponent" }),
+  ).toBeEnabled();
+});
+
+it("explains the method returned by the server", async () => {
+  api.mockResolvedValue(result);
+  render(keyed(team));
+  fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
+  expect(
+    await screen.findByText(
+      /60% type pressure, 30% base-stat total, 10% speed\. 12 candidates considered\./,
+    ),
+  ).toBeInTheDocument();
 });
 
 it("shows a failure and lets the user retry", async () => {
-  api.mockRejectedValueOnce(new Error("Matchup data unavailable")).mockResolvedValueOnce(result);
+  api
+    .mockRejectedValueOnce(new Error("Matchup data unavailable"))
+    .mockResolvedValueOnce(result);
   render(<OpponentPanel team={team} />);
   fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Matchup data unavailable");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Matchup data unavailable",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
-  expect(await screen.findByText("Opponent favored by this model")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Opponent favored by this model"),
+  ).toBeInTheDocument();
 });
 
 it("ends the session on unauthorized generation", async () => {

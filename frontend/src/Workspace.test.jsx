@@ -29,12 +29,26 @@ function serve(teams) {
         latest_event_id: 0,
         detected_at: null,
       };
-    if (path.endsWith("/opponents")) return {
-      difficulty: data.difficulty, score: 0.2, assessment: "Opponent favored by this model",
-      pokemon: [{ id: 25, species_id: 25, name: "pikachu", types: ["electric"] }],
-      explanations: [{ best_against: "squirtle", watch_out_for: "squirtle", attack_multiplier: 2, incoming_multiplier: 1 }],
-      candidate_count: 10, model_version: "type-stats-v2", limitation: "Scores are not win probabilities.",
-    };
+    if (path.endsWith("/opponents"))
+      return {
+        difficulty: data.difficulty,
+        score: 0.2,
+        assessment: "Opponent favored by this model",
+        pokemon: [
+          { id: 25, species_id: 25, name: "pikachu", types: ["electric"] },
+        ],
+        explanations: [
+          {
+            best_against: "squirtle",
+            watch_out_for: "squirtle",
+            attack_multiplier: 2,
+            incoming_multiplier: 1,
+          },
+        ],
+        candidate_count: 10,
+        model_version: "type-stats-v2",
+        limitation: "Scores are not win probabilities.",
+      };
     if (method === "GET") return teams;
     if (method === "POST") {
       const team = {
@@ -122,13 +136,31 @@ it("ends the session when loading teams is unauthorized", async () => {
 });
 
 it("generates from the selected team and saves the returned opponent", async () => {
-  serve([{ id: "a", name: "Starters", pokemon: [{ id: 7, species_id: 7, name: "squirtle" }] }]);
+  serve([
+    {
+      id: "a",
+      name: "Starters",
+      pokemon: [{ id: 7, species_id: 7, name: "squirtle" }],
+    },
+  ]);
   render(<Workspace onSessionExpired={vi.fn()} />);
   await click("hard");
   await click("Find my opponent");
-  expect(await screen.findByText("Opponent favored by this model")).toBeInTheDocument();
-  expect(api).toHaveBeenCalledWith("/teams/a/opponents", expect.objectContaining({ method: "POST", body: '{"difficulty":"hard"}' }));
+  expect(
+    await screen.findByText("Opponent favored by this model"),
+  ).toBeInTheDocument();
+  expect(api).toHaveBeenCalledWith(
+    "/teams/a/opponents",
+    expect.objectContaining({ method: "POST", body: '{"difficulty":"hard"}' }),
+  );
   await click("Save opponent as a team");
-  await waitFor(() => expect(screen.getByRole("combobox")).toHaveDisplayValue("Starters · hard rival"));
-  expect(api).toHaveBeenCalledWith("/teams", { method: "POST", body: '{"name":"Starters · hard rival","pokemon_ids":[25]}' });
+  await waitFor(() =>
+    expect(screen.getByRole("combobox")).toHaveDisplayValue(
+      "Starters · hard rival",
+    ),
+  );
+  expect(api).toHaveBeenCalledWith("/teams", {
+    method: "POST",
+    body: '{"name":"Starters · hard rival","pokemon_ids":[25]}',
+  });
 });

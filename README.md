@@ -26,4 +26,4 @@ Alerts last seven days from detection or until dismissed. One profile event-ID w
 
 `python -m app.rewind pikachu:speed=80` is general catalogue maintenance, followed by `python -m app.sync --pokemon pikachu` to reconcile with real data. [Live demonstration and recording](docs/TASK2.md) · [Weekly schedule](docs/TASK2.md#weekly-schedule).
 
-**Validation:** 74 backend tests, 29 frontend tests, production build, real-data API checks, desktop/mobile browser checks and persistence across service restart. [AI assistance and human decisions](docs/AI_USAGE.md) are recorded explicitly.
+**Validation:** CI runs the backend and frontend test suites, a formatting check and the production build. Real-data API checks, desktop/mobile browser checks and persistence across a service restart are recorded in the [requirement audit](docs/VALIDATION.md). [AI assistance and human decisions](docs/AI_USAGE.md) are recorded explicitly.

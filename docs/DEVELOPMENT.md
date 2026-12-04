@@ -1,6 +1,6 @@
 # Development
 
-Requires Python 3.12+ and Node 22.12+; the checked-in frontend lockfile uses pnpm 11.25.0 (`npm install -g pnpm@11.25.0` if needed).
+Requires Python 3.12+ and Node 22.12+. The frontend lockfile uses pnpm 11.25.0 (`npm install -g pnpm@11.25.0` if needed).
 
 ## Local setup
 
@@ -9,7 +9,7 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m app.sync    # copy the PokéAPI catalogue into the database (a minute or two)
+python -m app.sync    # copy PokéAPI into the database (a minute or two)
 python -m uvicorn --factory app.main:create_app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -21,63 +21,53 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://127.0.0.1:5173. Vite proxies `/api` to the backend; use this origin consistently so the browser's session cookie is sent. Enter a trainer name and reload to verify persistence. API documentation: http://127.0.0.1:8000/docs.
+Open http://127.0.0.1:5173. Vite proxies `/api` to the backend, so use this origin consistently for the session cookie. API documentation is at http://127.0.0.1:8000/docs.
+
+After `pnpm build`, restart the API: it then serves the compiled app and the API together at http://127.0.0.1:8000.
 
 ## Checks
 
 ```sh
-cd backend
-.venv/bin/python -m pytest
+cd backend && .venv/bin/python -m pytest
+cd frontend && pnpm exec prettier --check src && pnpm test && pnpm build
 ```
 
-```sh
-cd frontend
-pnpm test
-pnpm build
-```
-
-After a frontend build, restart FastAPI to serve the compiled app and API together at http://127.0.0.1:8000. This is a locally usable production build, not a public deployment.
+CI runs the same checks on every pull request. Tests never call the live PokéAPI.
 
 ## Catalogue sync
 
-`python -m app.sync` is the only code that calls PokéAPI. It reads the full Pokémon index, fetches every detail with bounded concurrency and upserts the `pokemon` table. Request handlers only read the database, so browsing keeps working when PokéAPI is down.
+`python -m app.sync` is the only code that calls PokéAPI; request handlers read SQLite, so browsing and opponent generation keep working when PokéAPI is down. `GET /api/health` reports the number of stored Pokémon, and `0` means the sync has not run. Run it once before first use, then weekly.
 
-Full sync also refreshes the 18 standard type-effectiveness rows. For an existing catalogue, run `python -m app.sync --types-only` once to add/populate the new `TypeChart` table without resetting teams or profiles. Targeted `--pokemon` runs skip the chart. [Type storage and change propagation](TYPE_DATA.md).
-
-- If the index cannot be read, nothing is written.
-- A Pokémon whose detail request fails keeps its previous row; the command lists failed IDs and exits non-zero.
-- `GET /api/health` reports the number of synced Pokémon; `0` means the sync has not run.
-
-Run it once before first use and then weekly. The job compares consumed fields and records changes before saving, using `BEGIN IMMEDIATE` to serialize comparison/write transactions. Fetches happen before the transaction. `python -m app.sync --pokemon pikachu squirtle` skips the index and uses the same comparison/save path for just those names. Each run reports fetched/changed Pokémon, event count, failed IDs or names and old/new values. See [Task 2](TASK2.md) for the CLI demo and cron setup.
+Modes, failure handling, the type chart and change detection are described in [TASK2.md](TASK2.md).
 
 ## Catalogue maintenance
 
-Use `rewind` to set explicit stat values in the local catalogue, for example to reproduce a data issue or recheck selected values through sync. It is a general maintenance command; the alert demonstration is one use of it.
+`rewind` sets explicit stat values in the local catalogue, for example to reproduce a data issue or to recheck values through the next sync:
 
 ```sh
-# From backend/, using the API's DATABASE_URL and virtual environment:
+# From backend/, with the API's DATABASE_URL and virtual environment:
 python -m app.rewind pikachu:speed=80 squirtle:attack=40
 python -m app.sync --pokemon pikachu squirtle
 ```
 
-Each argument is `POKEMON:STAT=VALUE`; the value must be a nonnegative integer. Valid stats are `hp`, `attack`, `defense`, `special-attack`, `special-defense` and `speed`. Multiple Pokémon and multiple stats on one Pokémon are supported. Missing Pokémon, unknown stats, duplicate edits, invalid values or no-ops reject the whole batch without partial writes.
+Each argument is `POKEMON:STAT=VALUE` with a non-negative integer value; stats are `hp`, `attack`, `defense`, `special-attack`, `special-defense` and `speed`. The whole batch is rejected, with nothing saved, if any edit names a missing Pokémon or unknown stat, repeats an edit, or changes nothing.
 
-Rewind updates only the configured database and reports the old and new values. It requires a previously synced catalogue, makes no network requests, and inserts no change events. The next manual or scheduled sync reads real PokéAPI values and records any differences from this updated baseline. Existing change events and profile dismissal markers are preserved. Rewind sets the supplied values; it does not restore a snapshot, undo historical events, or create a permanent override.
+Rewind makes no network requests and records no change events; the next sync compares real PokéAPI values with the edited copy. It does not restore snapshots, undo events or create a permanent override.
 
 ## Configuration and data
 
-Task 2 adds `Profile.alerts_seen_through`. `create_all` cannot add this column to an existing table. There is no deployed database yet: delete the local disposable database, rerun `python -m app.sync`, and recreate demo profiles/teams. Stop the API first. This loses the local profiles, teams and sessions, so export anything you need before resetting. Do not use this procedure for a future deployed database; use a migration instead.
+- `DATABASE_URL` defaults to `sqlite:///./data/pokemon.db`, relative to `backend/`. In production, use an absolute path on a durable disk, such as `sqlite:////data/pokemon.db`. The API, sync and rewind all read it.
+- `COOKIE_SECURE=1` is required behind HTTPS; leave it unset for local HTTP. Sessions last seven days, are revoked on sign-out, and are stored as token hashes. Expired sessions are removed when a trainer enters.
 
-```sh
-# From backend/, for the default local database only, after stopping the API:
-rm data/pokemon.db
-python -m app.sync
-```
+The schema is created with SQLModel `create_all`, which adds new tables but never changes existing ones. A local database created before `Profile.alerts_seen_through` existed must be reset: stop the API, delete the database file (`data/pokemon.db` by default, or the path in `DATABASE_URL`), run `python -m app.sync`, and recreate demo profiles and teams. Add migrations before changing the schema of a deployed database.
 
-If `DATABASE_URL` is set, reset the database at that configured path instead of assuming the default. The implementation can also be evaluated against a new database path while preserving the old one.
+Profiles are a deliberate demo mechanism, not authentication: entering an existing username opens that profile. The production identity plan is in the README.
 
-- `DATABASE_URL`: defaults to `sqlite:///./data/pokemon.db`, relative to the backend working directory. For deployment use an absolute durable path such as `sqlite:////data/pokemon.db`. The app and the sync job read the same variable.
-- `COOKIE_SECURE=1`: required when hosting over HTTPS; leave unset for local HTTP. Sessions expire after seven days and are revoked on sign-out; expired sessions are removed when a trainer enters. Tokens are stored hashed in SQLite.
-- The schema is created with SQLModel `create_all`, which does not alter existing tables. Before the first public deployment this is acceptable: after a schema change, delete the local `data/pokemon.db` and run the sync again. Introduce migrations before any schema change to a deployed database.
+## Deploying
 
-Profiles are a deliberate demo identity mechanism, not authentication. Entering an existing username opens that same profile. No password or personal data is collected. Production identity and migration constraints are documented in the README.
+1. Run one API instance with a durable disk for SQLite. A serverless or ephemeral filesystem does not persist data.
+2. Build the frontend so the API serves it from the same origin.
+3. Set `DATABASE_URL` to an absolute path on that disk, and `COOKIE_SECURE=1` behind HTTPS.
+4. Run `python -m app.sync` once, then install the [weekly cron job](TASK2.md#weekly-schedule) against the same database and confirm one scheduled run.
+5. From a clean browser, smoke-test the public URL; restart the service and confirm teams persist.
+6. Make the repository public or invite reviewers, and add the public URL to the README.

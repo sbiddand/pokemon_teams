@@ -40,7 +40,7 @@ def rewind(engine, edits: list[str]) -> list[dict]:
             old = pokemon.stats[stat]
             if old == value:
                 raise ValueError(f"No change: {name}:{stat} is already {value}.")
-            row, stats = pending.setdefault(pokemon.id, (pokemon, dict(pokemon.stats)))
+            _, stats = pending.setdefault(pokemon.id, (pokemon, dict(pokemon.stats)))
             stats[stat] = value
             changes.append({"pokemon": name, "stat": stat, "old": old, "new": value})
         for pokemon, stats in pending.values():
