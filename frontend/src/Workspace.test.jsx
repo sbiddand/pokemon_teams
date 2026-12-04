@@ -43,6 +43,15 @@ function serve(teams) {
             watch_out_for: "squirtle",
             attack_multiplier: 2,
             incoming_multiplier: 1,
+            matchups: [
+              {
+                pokemon_id: 7,
+                name: "squirtle",
+                score: 0.2,
+                attack_multiplier: 2,
+                incoming_multiplier: 1,
+              },
+            ],
           },
         ],
         candidate_count: 10,

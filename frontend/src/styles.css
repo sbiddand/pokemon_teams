@@ -879,11 +879,17 @@ h2 {
   padding: 0;
 }
 .opponent-result li {
-  display: flex;
-  gap: 6px;
   border-top: 1px solid #4b3b48;
   padding: 12px 0;
+}
+.opponent-heading {
+  display: flex;
+  gap: 8px;
   align-items: start;
+}
+.opponent-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .opponent-result li img {
   image-rendering: pixelated;
@@ -911,4 +917,55 @@ h2 {
   cursor: pointer;
   color: #ddd0e5;
   min-height: 30px;
+}
+.matchup-guide {
+  line-height: 1.5;
+}
+.matchup-summary {
+  margin: 12px 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.matchup-summary > div + div {
+  margin-top: 8px;
+}
+.matchup-summary dt {
+  font-weight: 700;
+}
+.matchup-summary .favorable dt {
+  color: var(--acid);
+}
+.matchup-summary .unfavorable dt {
+  color: #f4a3b6;
+}
+.matchup-summary .even dt {
+  color: var(--muted);
+}
+.matchup-summary dd {
+  margin: 2px 0 0;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+.matchup-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.matchup-table th,
+.matchup-table td {
+  padding: 6px 3px;
+  border-bottom: 1px solid #4b3b48;
+  text-align: right;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.matchup-table th:first-child {
+  width: 40%;
+  text-align: left;
+}
+.matchup-table tbody th {
+  text-transform: capitalize;
+  font-weight: 500;
 }

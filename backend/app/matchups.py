@@ -83,7 +83,13 @@ def generate(player, candidates, chart, difficulty):
         explanations.append({"pokemon_id": pokemon["id"], "score": round(score, 4),
             "best_against": strongest["name"], "watch_out_for": weakest["name"],
             "attack_multiplier": best_attack(pokemon, strongest, chart),
-            "incoming_multiplier": best_attack(weakest, pokemon, chart)})
+            "incoming_multiplier": best_attack(weakest, pokemon, chart),
+            # Expose every pair in saved-team order; selection above is unchanged.
+            "matchups": [{"pokemon_id": target["id"], "name": target["name"],
+                "score": round(pair_score(pokemon, target, chart), 4),
+                "attack_multiplier": best_attack(pokemon, target, chart),
+                "incoming_multiplier": best_attack(target, pokemon, chart)}
+                for target in player]})
     score = mean(score for _, score in chosen)
     return {"difficulty": difficulty, "pokemon": [pokemon for pokemon, _ in chosen],
             "score": round(score, 4), "explanations": explanations,
