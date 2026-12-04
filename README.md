@@ -255,12 +255,17 @@ It runs in your browser, using numbers already on screen. It added no server cod
 
 ## What I would do next
 
-In order, with the reason:
+**Engineering**, in order, with the reason:
 1. **Real login and rate limits.** Shared names are the biggest risk.
 2. **Off-server backups and a sync failure alert.** They protect the data and the alerts feature.
 3. **Database migrations.** They are needed before any table changes.
-4. **A team step and a legendary filter for the challenger, then tune the weights with many simulated battles.** These are the biggest gains in how fun the matchups feel.
-5. **PostgreSQL and a second server.** Only once traffic needs them.
+4. **PostgreSQL and a second server.** Only once traffic needs them.
+
+**Game and UX.** These would make the app more fun to play:
+1. **Make it feel like a game.** Add sounds, animations and more game design features. Today the app has little motion and no sound. New motion should still turn off when a player's device asks for less motion, as it does now. Sound needs a mute button.
+2. **Filters for finding Pokémon.** Today you can only search by name or number. Add filters, such as by type or by stats.
+3. **More to the battle.** The battle uses its own rules, not the edge score's. It has no luck, so the same teams, in the same order and with the same stats, always get the same winner. Add more variables, such as special attacks, moves and a damage roll. [Its improvements table](#5-bonus-battle-simulation) has the list.
+4. **A smarter, less predictable challenger.** The picker is also a simple system, and the same team always gets the same challenger. Add a team step that spreads out types, a legendary filter, and weights tuned with many simulated battles. Then add some randomness, so a rematch can bring a new team. A fixed seed would keep tests repeatable.
 
 ## Checklist
 
