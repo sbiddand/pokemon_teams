@@ -6,7 +6,7 @@ Sazid preferred interesting difficulty-based matchups. Shiv approved heuristic E
 
 The route reads the selected owned team, the entire locally synced catalogue, and `TypeChart` from SQLite. No request-time network service or `Catalog` object is required. All 1,351 stored Pokémon were eligible during the December 3 check. The v1 sample of at most 78 candidates is unnecessary now that all data is local. The same data and candidate pool are used at every difficulty; ID breaks ties deterministically.
 
-The outgoing multiplier comes from the [PokéAPI type resource](https://pokeapi.co/docs/v2#types), as explained in [TYPE_DATA.md](TYPE_DATA.md). Multiply across defending types: Water→Rock/Ground is 4×; Electric→Water/Ground is 0×. Attack direction matches the [reference chart](https://pokemondb.net/type) supplied in the brief. Incomplete chart data returns a useful 503 message; initialize it with `python -m app.sync --types-only`.
+The outgoing multiplier comes from the [PokéAPI type resource](https://pokeapi.co/docs/v2#types), as explained in [TASK2.md](TASK2.md#type-chart). Multiply across defending types: Water→Rock/Ground is 4×; Electric→Water/Ground is 0×. Attack direction matches the [reference chart](https://pokemondb.net/type) supplied in the brief. Incomplete chart data returns a useful 503 message; initialize it with `python -m app.sync --types-only`.
 
 ## Score and selection
 

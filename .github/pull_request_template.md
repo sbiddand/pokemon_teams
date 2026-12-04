@@ -1,6 +1,6 @@
 ## Problem and resulting behavior
 
-<!-- What can the user now do? Identify the engineering-plan slice. -->
+<!-- What can the user now do? Which requirement does this serve? -->
 
 ## Review order
 
