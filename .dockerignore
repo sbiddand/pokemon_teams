@@ -1,0 +1,14 @@
+**
+!backend/
+!backend/requirements.txt
+!backend/app/
+!backend/app/*.py
+!frontend/
+!frontend/package.json
+!frontend/pnpm-lock.yaml
+!frontend/index.html
+!frontend/vite.config.js
+!frontend/src/
+!frontend/src/**
+!deploy/
+!deploy/backup.py
