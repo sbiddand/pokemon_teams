@@ -35,7 +35,7 @@ def test_type_change_reaches_attacking_and_defending_teams(trainer):
     notice = trainer.get('/api/alerts').json()
     assert notice['pokemon_count'] == 1
     assert notice['teams'][0]['pokemon'][0]['changes'] == [
-        {'field': 'type_chart.fire.water', 'old': 0.5, 'new': 2}]
+        {'field': 'type_chart.fire.water', 'old': 0.5, 'new': 2, 'detected_at': notice['detected_at']}]
     trainer.put('/api/alerts/dismiss', json={'through': notice['latest_event_id']})
     assert trainer.get('/api/alerts').json()['pokemon_count'] == 0
     trainer.post('/api/session', json={'username': 'brock'})

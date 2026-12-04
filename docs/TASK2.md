@@ -19,6 +19,8 @@ All fetches happen outside the transaction. `BEGIN IMMEDIATE` obtains the SQLite
 
 `GET /api/alerts` requires a session and selects alert-worthy events on current teams, newer than the profile watermark, from `now - 7 days` through `now` inclusive. It returns `latest_event_id`, `pokemon_count`, `detected_at` and grouped `teams`. The timestamp belongs to the newest included event ID. Empty results have `teams: []`, count/ID zero and a null timestamp.
 
+Each individual change also includes its own UTC `detected_at`. The UI displays “Found [date, time, timezone]” beside each old → new value, using the browser's local time and including seconds. Repeated identical transitions remain separate observations with their actual timestamps; they are not collapsed. The banner's existing timestamp still identifies the newest included event. No schema migration or change to dismissal behavior is required.
+
 `PUT /api/alerts/dismiss`, body `{ "through": ID }`, requires a session and raises the watermark to the greater of its current value and the submitted ID. The browser sends the ID it displayed, so later events survive; repeated requests are harmless. Impossible future IDs are rejected.
 
 Dismissal hides all events through that ID, including events that become relevant after a later team edit. Adding a recently changed Pokémon otherwise reveals its events within the window. Team edits reload the summary. The UI supports load/dismiss retries and formats detection time in the viewer's local timezone with “Found in our PokéAPI check on…”.
