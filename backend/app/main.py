@@ -7,13 +7,13 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func
 from sqlmodel import SQLModel, select
 
-from .catalog import router as catalog_router
 from .alerts import router as alerts_router
+from .catalog import router as catalog_router
 from .db import DEFAULT_DATABASE_URL, Database, make_engine
 from .identity import router as identity_router
+from .matchups import router as matchups_router
 from .models import Pokemon
 from .teams import router as teams_router
-from .matchups import router as matchups_router
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 

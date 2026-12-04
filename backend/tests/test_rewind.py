@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from sqlmodel import Session, select
 
-from app.rewind import rewind
 from app.models import ChangeEvent, Pokemon
+from app.rewind import rewind
 from app.sync import sync
 from tests.fakes import mock_client
 

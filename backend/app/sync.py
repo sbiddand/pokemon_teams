@@ -1,20 +1,23 @@
-"""Copy the PokéAPI data the app uses into the Pokemon table.
+"""Copy the PokéAPI data the app uses into SQLite and record what changed.
 
-Run before first use and then on a schedule:  python -m app.sync
+  python -m app.sync                     every Pokémon and the type chart
+  python -m app.sync --pokemon pikachu   only the named Pokémon
+  python -m app.sync --types-only        only the type chart
+
 This is the only code that calls PokéAPI. Request handlers read the database.
 """
-import os
 import argparse
 import json
+import os
 import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
-from sqlmodel import Session, SQLModel
 from sqlalchemy import text
+from sqlmodel import Session, SQLModel
 
 from .db import DEFAULT_DATABASE_URL, make_engine
 from .models import ChangeEvent, Pokemon
@@ -22,6 +25,22 @@ from .type_chart import TYPES, parse_type, save_chart
 
 API_URL = "https://pokeapi.co/api/v2/"
 STATS = ("hp", "attack", "defense", "special-attack", "special-defense", "speed")
+# A failed or malformed response for one item; that item keeps its stored data.
+FETCH_ERRORS = (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError)
+
+
+@dataclass
+class SyncResult:
+    fetched: int = 0
+    changed: int = 0
+    changes: list[dict] = field(default_factory=list)
+    failed: list[int | str] = field(default_factory=list)
+    types_fetched: int = 0
+    types_changed: int = 0
+
+    @property
+    def events(self):
+        return len(self.changes)
 
 
 def get_json(client: httpx.Client, url: str):
@@ -55,91 +74,86 @@ def parse(raw: dict) -> Pokemon:
     )
 
 
+def fetch_pokemon(client: httpx.Client, target: int | str) -> Pokemon:
+    pokemon = parse(get_json(client, f"pokemon/{target}/"))
+    if isinstance(target, int) and pokemon.id != target:
+        raise ValueError("PokéAPI returned a different Pokémon ID")
+    return pokemon
+
+
+def fetch_all(fetch, targets, workers: int) -> dict:
+    """Fetch targets concurrently, mapping each failure to None."""
+    def attempt(target):
+        try:
+            return fetch(target)
+        except FETCH_ERRORS:
+            return None
+
+    with ThreadPoolExecutor(workers) as pool:
+        return dict(zip(targets, pool.map(attempt, targets)))
+
+
 def values(pokemon: Pokemon) -> dict:
-    """Only consumed values; dict ordering and upstream metadata do not matter."""
+    """The compared fields, flattened so each stat is its own field."""
     return {"name": pokemon.name, "types": pokemon.types,
             **{f"stats.{name}": pokemon.stats[name] for name in STATS},
             "species_id": pokemon.species_id, "sprite": pokemon.sprite}
 
 
-@dataclass
-class SyncResult:
-    fetched: int
-    changed: int
-    changes: list[dict]
-    failed: list[int | str]
-    types_fetched: int = 0
-    types_changed: int = 0
-
-    @property
-    def events(self):
-        return len(self.changes)
-
-
 def sync(engine, client: httpx.Client, workers: int = 8, *,
          names: list[str] | None = None, now: int | None = None, types_only: bool = False) -> SyncResult:
-    """Fetch first, then compare and save against the latest committed baseline.
+    """Fetch first, then compare and save inside one write transaction.
 
-    If the index cannot be read, nothing is written. A Pokémon whose detail
-    fails keeps its previous row, so a bad run never removes good data.
+    If the index cannot be read, nothing is written. A Pokémon whose fetch fails
+    keeps its stored row, and a partial type chart keeps the last complete one.
+    New rows set a baseline without events.
     """
     if types_only and names is not None:
-        raise ValueError('Choose either Pokémon names or types-only sync.')
-    targets = [] if types_only else (list(dict.fromkeys(name.strip().lower() for name in names))
-                                    if names is not None else fetch_index(client))
-    if names is not None and any(not re.fullmatch(r"[a-z0-9-]+", name) for name in targets):
-        raise ValueError("Use Pokémon names such as pikachu or charizard-mega-x.")
+        raise ValueError("Choose either Pokémon names or types-only sync.")
+    if names is not None:
+        targets = list(dict.fromkeys(name.strip().lower() for name in names))
+        if any(not re.fullmatch(r"[a-z0-9-]+", name) for name in targets):
+            raise ValueError("Use Pokémon names such as pikachu or charizard-mega-x.")
+    else:
+        targets = [] if types_only else fetch_index(client)
 
-    def load(target):
-        try:
-            pokemon = parse(get_json(client, f"pokemon/{target}/"))
-            if isinstance(target, int) and pokemon.id != target:
-                raise ValueError("PokéAPI returned a different Pokémon ID")
-            return pokemon
-        except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
-            return None
+    pokemon = fetch_all(lambda target: fetch_pokemon(client, target), targets, workers)
+    types = {} if names is not None else fetch_all(
+        lambda name: parse_type(get_json(client, f"type/{name}/"), name), TYPES, workers)
+    failed_types = [f"type/{name}" for name, row in types.items() if row is None]
+    result = SyncResult(fetched=sum(row is not None for row in pokemon.values()),
+                        failed=[target for target, row in pokemon.items() if row is None] + failed_types,
+                        types_fetched=len(types) - len(failed_types))
 
-    with ThreadPoolExecutor(workers) as pool:
-        results = dict(zip(targets, pool.map(load, targets)))
-        def load_type(name):
-            try:
-                return parse_type(get_json(client, f'type/{name}/'), name)
-            except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
-                return None
-        type_results = dict(zip(TYPES, pool.map(load_type, TYPES))) if names is None else {}
-    type_failed = [f'type/{name}' for name, row in type_results.items() if row is None]
-    changes, changed = [], set()
     with Session(engine) as db:
-        # Lock before reading the baseline. Fetches never hold the SQLite write lock.
+        # Take the write lock before reading the baseline, so overlapping runs
+        # compare one after another and record each change once.
         db.exec(text("BEGIN IMMEDIATE"))
         found_at = int(time.time()) if now is None else now
-        # Publish a complete chart together; a partial fetch keeps the last good chart.
-        types_changed = 0
-        if type_results and not type_failed:
-            types_changed, changes = save_chart(db, type_results.values(), found_at)
-        for pokemon in filter(None, results.values()):
-            previous = db.get(Pokemon, pokemon.id)
-            if previous is not None:
-                old = values(previous)
-                for field, value in values(pokemon).items():
-                    if old[field] != value:
-                        db.add(ChangeEvent(pokemon_id=pokemon.id, field=field,
-                                           old_value=old[field], new_value=value, detected_at=found_at))
-                        changes.append({"pokemon": pokemon.name, "field": field,
-                                        "old": old[field], "new": value})
-                        changed.add(pokemon.id)
-            db.merge(pokemon)
+        if types and not failed_types:
+            result.types_changed, result.changes = save_chart(db, types.values(), found_at)
+        changed = set()
+        for new in filter(None, pokemon.values()):
+            if (old := db.get(Pokemon, new.id)) is not None:
+                before = values(old)
+                for key, value in values(new).items():
+                    if before[key] != value:
+                        db.add(ChangeEvent(pokemon_id=new.id, field=key, old_value=before[key],
+                                           new_value=value, detected_at=found_at))
+                        result.changes.append({"pokemon": new.name, "field": key,
+                                               "old": before[key], "new": value})
+                        changed.add(new.id)
+            db.merge(new)
         db.commit()
-    failed = [target for target, pokemon in results.items() if pokemon is None]
-    return SyncResult(len(results) - len(failed), len(changed), changes, failed + type_failed,
-                      len(type_results) - len(type_failed), types_changed)
+    result.changed = len(changed)
+    return result
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--pokemon", nargs="+", metavar="NAME", help="Sync only these names; skip the index and type chart")
-    mode.add_argument("--types-only", action="store_true", help="Refresh just the standard type chart")
+    mode.add_argument("--pokemon", nargs="+", metavar="NAME", help="sync only these Pokémon; skip the index and type chart")
+    mode.add_argument("--types-only", action="store_true", help="refresh only the type chart")
     args = parser.parse_args(argv)
     engine = make_engine(os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
     try:
@@ -153,7 +167,7 @@ def main(argv=None) -> int:
             print(f"{change['pokemon']} {change['field']}: "
                   f"{json.dumps(change['old'])} → {json.dumps(change['new'])}")
         return 1 if result.failed else 0
-    except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError) as error:
+    except FETCH_ERRORS as error:
         print(f"Sync failed before saving: {error}", file=sys.stderr)
         return 1
     finally:
