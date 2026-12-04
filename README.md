@@ -12,7 +12,7 @@ Build Pokémon teams, face a challenger, and find out when your Pokémon change.
 - **See every Pokémon.** All 1,351 (with special forms), 24 per page, with search. Cards show the picture, types and six stats.
 - **Build teams.** Save many teams of up to 6, in your order. One of each species per team.
 - **Face a challenger.** Pick Easy, Medium or Hard. The app builds a team the same size as yours and lets you save it. Each pick shows how it does against every Pokémon on your team. Hover, tab to or tap any edge score to see its math.
-- **Bonus: Battle Simulation.** After making a challenger, click **Battle Simulation**. Read each knockout in order, then see “Your team won!” or “Your team lost.” Survivors keep their HP. The [simple rules](docs/BATTLES.md) are explained in the app.
+- **Bonus: Battle Simulation.** After making a challenger, click **Battle Simulation** to watch the two teams fight it out, one knockout at a time, ending in “Your team won!” or “Your team lost.” [Why and how](#5-bonus-battle-simulation).
 - **Get change alerts.** A weekly job checks PokéAPI. If a Pokémon on your team changed in the last 7 days, a banner says what changed.
 
 ## Non-functional requirements
@@ -161,17 +161,15 @@ Your team has 2 Pokémon, so each level picks 2:
 | Limit | Today | Next |
 |---|---|---|
 | Challenger scoring leaves out moves, abilities and items | The optional Battle Simulation runs a separate, simple HP battle; it does not change the score | Add real moves and validate the model against richer battles |
-| The 60/30/10 weights are guesses | The weights live in one place in the code, and every edge shows how they were used | Tune them with simulated battles and player feedback |
+| The 60/30/10 weights are guesses | The weights live in one place in the code, and every edge shows how they were used | Tune them with many Battle Simulation runs and player feedback |
 | Speed counts twice (in the stat total and on its own) | Its own weight is small (10%) | Leave speed out of the stat total |
-| A score is not a chance of winning | The app never calls it one | Turn scores into win chances by testing them against simulated battles |
+| A score is not a chance of winning | The app never calls it one | Once battles include luck, run many and turn scores into win chances |
 | Challengers are picked one at a time, so picks can pile onto one type | Each pick lists who on your team it is good and weak against, so pile-ups are easy to spot | Add a team step that spreads out types |
 | Your team's order is saved but not scored | Battle Simulation uses roster order; challenger scoring still averages all pairs | Evaluate how order should affect challenger selection |
 | An average near 0 can hide one-sided fights | Every pair's edge is shown, with its math | Also limit how one-sided any single fight can be |
 | The ends feel odd: Hard picked legendary forms like Palkia Origin, and Easy picked very weak Pokémon like Sunkern (December 3 test) | None | Add a legendary filter and a minimum strength for Easy |
 
 [More detail](docs/MATCHUPS.md)
-
-**Bonus battle rules:** The two displayed teams fight in order. Faster Pokémon attack first; a knockout brings in the next teammate. The winner carries its remaining HP forward. It is a deterministic physical-attack model, so the same lineups give the same result. This bonus was requested after the original MVP; the damage formula, player-first speed ties and neutral strike for immune targets are AI-selected defaults for review. [Full rules and checks](docs/BATTLES.md).
 
 ### 4. The weekly check
 
@@ -203,6 +201,49 @@ python -m app.sync --pokemon pikachu    # get the real value; record the change
 
 [Demo steps](docs/TASK2.md)
 
+### 5. Bonus: battle simulation
+
+**Why I added it.** Once you build a team and meet a challenger, the next question is simple: who would win? The edge score can't answer that, because it is an average of one-on-one matchups. A battle plays the two teams out, one fight at a time. It also gives your team's order a real job, since your first Pokémon fights first. So it is a natural next step for the game.
+
+**How it works.** After you make a challenger, click **Battle Simulation**.
+- Both teams line up in the order shown. First fights first.
+- The faster Pokémon hits first. If speeds tie, yours goes first.
+- Each hit does 20 × Attack ÷ Defense × the type multiplier, rounded down, and at least 1. Only physical Attack and Defense are used.
+- If a type can't hurt the other at all (0×), the attacker uses a weaker basic strike (10 × Attack ÷ Defense), so every battle ends.
+- The winner keeps its leftover HP and faces the next Pokémon. The first team to run out loses.
+- There are no moves, items or luck, so the same teams always get the same result.
+
+It runs in your browser, using numbers already on screen. It added no server code, endpoint or table. The app also says that the edge score and difficulty don't promise who wins.
+
+<details>
+<summary><b>Example: Charmander and Squirtle against the Hard challenger (Pikachu and Bulbasaur)</b></summary>
+
+1. **Charmander vs Pikachu.** Pikachu is faster. It hits for 25, Charmander hits back for 26, and Pikachu hits again. Charmander (39 HP) is out after 3 attacks. Pikachu has 9 HP left.
+2. **Squirtle vs Pikachu.** Pikachu hits first for 33, because Electric hits Water 2×. Squirtle has 11 HP left and knocks Pikachu out with a 24-damage hit.
+3. **Squirtle vs Bulbasaur.** Bulbasaur is faster (45 vs 43) and hits for 30, because Grass hits Water 2×. Squirtle is out.
+
+**Your team lost.** Bulbasaur is left, with full HP. These numbers come from running the app's own battle code on these four Pokémon.
+
+</details>
+
+**Pros**
+- It answers "who would win?" with a story you can follow, one knockout at a time.
+- It uses your team's order.
+- The same teams always get the same result, so it is easy to test. Tests check full battles against math done by hand.
+- It is quick: each fight is worked out in one step, so a 6-on-6 battle takes at most 11 steps.
+- It needed no new server code, endpoint or table.
+
+**Improvements**
+
+| Limit | Today | Next |
+|---|---|---|
+| Only physical Attack and Defense; no special attacks or moves | The rules are shown in the app | Use Special Attack and Special Defense too, then real moves |
+| No luck, so a close battle always ends the same way | Results repeat, so they are easy to check | Add a random damage roll, run many battles, and show a win rate |
+| The result can disagree with the edge score | The app says the edge doesn't promise a winner | Use many battles to tune the edge weights, and check that each level feels different |
+| Speed ties always go to you | A simple rule, shown in the app | Use a coin flip once luck is added |
+| Battles are not saved | The log clears when you change team or difficulty | Save battle history if players want it |
+| The damage formula is a first-pass choice | It is written down in the app and in [BATTLES.md](docs/BATTLES.md) | Compare it with the main games' damage formula |
+
 ## Assumptions
 
 - One small server is enough. Traffic is low, and one app process runs at a time.
@@ -218,7 +259,7 @@ In order, with the reason:
 1. **Real login and rate limits.** Shared names are the biggest risk.
 2. **Off-server backups and a sync failure alert.** They protect the data and the alerts feature.
 3. **Database migrations.** They are needed before any table changes.
-4. **A team step and a legendary filter for the challenger.** These are the biggest gains in how fun the matchups feel.
+4. **A team step and a legendary filter for the challenger, then tune the weights with many simulated battles.** These are the biggest gains in how fun the matchups feel.
 5. **PostgreSQL and a second server.** Only once traffic needs them.
 
 ## Checklist
@@ -232,6 +273,7 @@ In order, with the reason:
 | 2.1 Job that finds changes in the data we use | ✅ |
 | 2.2 Alert users whose teams changed in the last week | ✅ |
 | 2.3 Demo the alerts | ✅ `rewind`, then `sync` |
+| Bonus: battle simulation between your team and the challenger | ✅ |
 | 3 One-page README, live site, shared code | ✅ README and site · ⬜ repo still private |
 
 More: [Setup and tests](docs/DEVELOPMENT.md) · [Deployment](docs/DEPLOYMENT.md) · [How I used AI](docs/AI_USAGE.md)
