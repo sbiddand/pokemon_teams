@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
-from app.matchups import Difficulty, effectiveness, generate, pair_score
+from app.matchups import Difficulty, effectiveness, generate, pair_calculation, pair_score
 from app.models import Pokemon, TypeChart
 
 
@@ -47,6 +47,8 @@ def test_difficulties_equal_size_unique_species_ordered_and_repeatable(trainer, 
             assert [m["name"] for m in explanation["matchups"]] == [p["name"] for p in team["pokemon"]]
         assert result["model_version"] == "type-stats-v2"
         assert result["method"] == "60% type pressure, 30% base-stat total, 10% speed"
+        assert result["score_calculation"]["pair_count"] == size * size
+        assert result["score_calculation"]["total_pair_score"] / (size * size) == pytest.approx(result["score"], abs=0.00005)
         outputs.append(result)
     assert outputs[0]["score"] <= outputs[1]["score"] <= outputs[2]["score"]
     assert trainer.post(url, json={"difficulty": "hard"}).json() == outputs[2]
@@ -61,7 +63,7 @@ def test_full_explanations_show_both_directions_and_even_pairs(client, chart):
         player = [db.get(Pokemon, pid).model_dump() for pid in [4, 1, 7]]
     result = generate(player, player, chart, Difficulty.hard)
     squirtle = next(reason for reason in result["explanations"] if reason["pokemon_id"] == 7)
-    assert squirtle["matchups"] == [
+    assert [{k: v for k, v in matchup.items() if k != "calculation"} for matchup in squirtle["matchups"]] == [
         {"pokemon_id": 4, "name": "charmander", "score": 0.24,
          "attack_multiplier": 2.0, "incoming_multiplier": 0.5},
         {"pokemon_id": 1, "name": "bulbasaur", "score": -0.24,
@@ -69,6 +71,28 @@ def test_full_explanations_show_both_directions_and_even_pairs(client, chart):
         {"pokemon_id": 7, "name": "squirtle", "score": 0.0,
          "attack_multiplier": 0.5, "incoming_multiplier": 0.5},
     ]
+
+
+def test_calculation_exposes_real_inputs_and_weighted_contributions(client, chart):
+    with Session(client.app.state.engine) as db:
+        candidate, player = [db.get(Pokemon, pid).model_dump() for pid in [7, 6]]
+    calculation = pair_calculation(candidate, player, chart)
+    assert calculation["type"] == {"weight": 0.6, "opponent": 1, "player": 0, "divisor": 5, "value": 0.12}
+    assert calculation["stats"] == {"weight": 0.3, "opponent": 300, "player": 510, "divisor": 510, "value": pytest.approx(-0.12352941176470588)}
+    assert calculation["speed"] == {"weight": 0.1, "opponent": 50, "player": 85, "divisor": 85, "value": pytest.approx(-0.041176470588235294)}
+    assert calculation["total"] == pytest.approx(-0.04470588235294118)
+    assert pair_score(candidate, player, chart) == calculation["total"]
+
+
+def test_calculation_explains_immunity_and_zero_stat_denominators(client, chart):
+    with Session(client.app.state.engine) as db:
+        candidate, player = [db.get(Pokemon, pid).model_dump() for pid in [25, 74]]
+    calculation = pair_calculation(candidate, player, chart)
+    assert calculation["type"] == {"weight": 0.6, "opponent": -3, "player": 1, "divisor": 5, "value": -0.48}
+    zero = {"types": ["fire"], "stats": {"hp": 0, "speed": 0}}
+    calculation = pair_calculation(zero, zero, chart)
+    assert calculation["stats"]["divisor"] == calculation["speed"]["divisor"] == 1
+    assert calculation["total"] == 0
 
 
 def test_full_explanations_preserve_immunity_and_dual_type_multipliers(client, chart):

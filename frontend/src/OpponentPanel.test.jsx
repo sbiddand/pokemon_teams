@@ -133,6 +133,77 @@ it("does not generate for empty teams", () => {
   ).toBeDisabled();
 });
 
+it("shows the actual operands, weights and sum for a pair edge", async () => {
+  const matchup = {
+    pokemon_id: 6,
+    name: "charizard",
+    score: -0.0447,
+    attack_multiplier: 2,
+    incoming_multiplier: 1,
+    calculation: {
+      type: { weight: 0.6, opponent: 1, player: 0, divisor: 5, value: 0.12 },
+      stats: {
+        weight: 0.3,
+        opponent: 300,
+        player: 510,
+        divisor: 510,
+        value: -0.12352941176470588,
+      },
+      speed: {
+        weight: 0.1,
+        opponent: 50,
+        player: 85,
+        divisor: 85,
+        value: -0.041176470588235294,
+      },
+      total: -0.04470588235294118,
+    },
+  };
+  api.mockResolvedValue({
+    ...result,
+    pokemon: [{ id: 7, name: "squirtle" }],
+    explanations: [{ matchups: [matchup] }],
+  });
+  render(<OpponentPanel team={team} />);
+  fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
+  fireEvent.click(await screen.findByText("All 1 matchups"));
+  const edge = screen.getByRole("button", {
+    name: "Explain edge -0.0447: squirtle vs charizard",
+  });
+  fireEvent.click(edge);
+  const tooltip = screen.getByRole("tooltip");
+  expect(tooltip).toHaveTextContent("squirtle vs charizard");
+  expect(tooltip).toHaveTextContent("0.6 × (1 − 0) ÷ 5 = +0.120000");
+  expect(tooltip).toHaveTextContent("0.3 × (300 − 510) ÷ 510 = -0.123529");
+  expect(tooltip).toHaveTextContent("0.1 × (50 − 85) ÷ 85 = -0.041176");
+  expect(tooltip).toHaveTextContent(
+    "Deals: 2× → log₂(2) = 1. Takes: 1× → log₂(1) = 0.",
+  );
+  expect(tooltip).toHaveTextContent(
+    "Edge ≈ +0.120000 + (-0.123529) + (-0.041176) = -0.0447",
+  );
+});
+
+it("explains that the whole-team edge averages unrounded pair scores", async () => {
+  api.mockResolvedValue({
+    ...result,
+    score_calculation: { pair_count: 1, total_pair_score: 0.21 },
+  });
+  render(<OpponentPanel team={team} />);
+  fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Explain edge +0.2100: Whole-team edge",
+    }),
+  );
+  expect(screen.getByRole("tooltip")).toHaveTextContent(
+    "+0.210000 ÷ 1 ≈ +0.2100",
+  );
+  expect(screen.getByRole("tooltip")).toHaveTextContent(
+    "not a win probability",
+  );
+});
+
 // Workspace keys the panel by the team snapshot; these tests do the same.
 const changedTeam = { ...team, pokemon: [{ id: 25, name: "pikachu" }] };
 const keyed = (value, props = {}) => (

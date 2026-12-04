@@ -30,6 +30,12 @@ An expandable table shows every pair's outgoing multiplier (Deals), incoming mul
 
 The API adds `matchups` to each explanation while retaining the previous best/watch fields for older clients. AI selected the grouping and expandable-table presentation in response to Shiv's requested coverage; the scoring model remains v2.
 
+### Show the Edge calculation
+
+Shiv requested transparent math on hover. Each Edge score now opens an explanation on hover, keyboard focus or tap; Escape, moving away without focus, blur or tapping outside dismisses it. The popup identifies the generated opponent and selected Pokémon, then shows the actual type signals, stat totals, speeds, weights, divisors and weighted contributions. Immunity is explicitly mapped to −3 instead of showing `log₂(0)`. The summed contributions explain the displayed score; positive still favors the generated opponent.
+
+The API returns `calculation` for each pair from the same arithmetic used by `pair_score`, so the UI does not maintain its own scoring formula. The whole-team Edge explains the mean across all N×N pairings using `score_calculation`. Calculation inputs and contributions retain precision; the popup labels its displayed values as rounded. These fields are additive, and the UI can still display scores from an older API response. Selection, weights, ordering, model version and the mathematical formula are unchanged.
+
 ## Observed example and limitations
 
 For Bulbasaur/Charmander/Squirtle, on December 3:
