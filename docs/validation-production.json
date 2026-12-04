@@ -1,0 +1,104 @@
+{
+  "verified_at": "2026-12-04",
+  "url": "https://45.63.11.163",
+  "deployed_commit": "fbd500ee184fcc4243074f8cd0166ccff052b9e1",
+  "api": {
+    "base_url": "https://45.63.11.163",
+    "checks": [
+      {
+        "check": "Task 1.1 catalogue",
+        "result": "pass",
+        "detail": "1351 unique Pok\u00e9mon; all pages and six stats verified"
+      },
+      {
+        "check": "Task 1.2\u20131.3 saved teams",
+        "result": "pass",
+        "detail": "multiple teams, rename/removal/order, fresh session, six-member limit and species uniqueness"
+      },
+      {
+        "check": "Task 1.4 opponents",
+        "result": "pass",
+        "detail": "sizes 1\u20136 \u00d7 3 difficulties; repeatable; ordered scores; generated team saved"
+      },
+      {
+        "check": "Profile isolation and deletion",
+        "result": "pass",
+        "detail": "other profile cannot generate/delete; deleted team absent; signed-out generation rejected"
+      }
+    ],
+    "mixed_team_observations": [
+      {
+        "difficulty": "easy",
+        "score": -0.2768,
+        "candidates": 1351,
+        "pokemon": [
+          "sunkern",
+          "cleffa",
+          "snom"
+        ],
+        "milliseconds": 595.9
+      },
+      {
+        "difficulty": "medium",
+        "score": 0.0005,
+        "candidates": 1351,
+        "pokemon": [
+          "torkoal",
+          "clefable",
+          "crabrawler"
+        ],
+        "milliseconds": 590.8
+      },
+      {
+        "difficulty": "hard",
+        "score": 0.4033,
+        "candidates": 1351,
+        "pokemon": [
+          "palkia-origin",
+          "eternatus-eternamax",
+          "walking-wake"
+        ],
+        "milliseconds": 515.9
+      }
+    ]
+  },
+  "persistence": {
+    "url": "https://45.63.11.163",
+    "teams_preserved": 2,
+    "same_session_survived_recreation": true,
+    "result": "pass"
+  },
+  "alerts": {
+    "url": "https://45.63.11.163",
+    "change": {
+      "field": "stats.attack",
+      "old": 40,
+      "new": 48,
+      "detected_at": "2026-12-04T15:45:13Z"
+    },
+    "only_affected_profiles_alerted": true,
+    "dismissal_survived_new_session": true,
+    "other_profile_dismissal_independent": true,
+    "repeat_sync_no_events": true,
+    "result": "pass"
+  },
+  "scheduled_sync": {
+    "started_at": "2026-12-04T15:40:01Z",
+    "finished_at": "2026-12-04T15:41:13Z",
+    "pokemon_fetched": 1351,
+    "type_rows_fetched": 18,
+    "exit_code": 0
+  },
+  "backup": {
+    "filename": "pokemon-20261204T154833.096102Z.sqlite3",
+    "integrity": "ok",
+    "counts": {
+      "pokemon": 1351,
+      "typechart": 18,
+      "team": 4,
+      "changeevent": 1
+    },
+    "copied_to_laptop": true,
+    "sha256": "27d00cf2ecc39ccf31a5431a4389134d0814fe8105d9b41bb46c33a9398325a1"
+  }
+}
