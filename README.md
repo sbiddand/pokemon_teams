@@ -1,6 +1,6 @@
 # Pokémon Team Arena
 
-A fighting-game-inspired team builder with saved rosters, explainable opponents and data-change alerts. **Local functionality is verified; public hosting and reviewer access remain submission steps.** [Requirement audit](docs/VALIDATION.md) · [Setup and tests](docs/DEVELOPMENT.md) · [Vultr deployment](docs/DEPLOYMENT.md).
+A fighting-game-inspired team builder with saved rosters, explainable opponents and data-change alerts. **[Try the live app](https://45.63.11.163)** — enter a username to start, or use `case_study_check` for prepared teams. Hosted functionality was verified December 4, 2026; reviewer repository access remains a submission step. [Requirement audit](docs/VALIDATION.md) · [Setup and tests](docs/DEVELOPMENT.md) · [Vultr deployment](docs/DEPLOYMENT.md).
 
 ## Architecture
 

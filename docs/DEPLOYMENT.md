@@ -4,7 +4,9 @@ This packages the existing app for a Linux server with Docker Engine and Compose
 
 ## Target and prerequisites
 
-Shiv chose the existing Vultr server (`45.63.11.163`) and has no domain. The intended URL is `https://45.63.11.163`; it is **not live merely because this configuration exists**. The server was inspected on December 4, 2026: Ubuntu 26.04, one CPU, 1.6 GiB RAM, Docker/Compose installed, no containers running and ports 80/443 unused. Disk space must be checked before building: allow at least 5 GB free, with additional headroom for the server's other projects.
+Shiv chose the existing Vultr server (`45.63.11.163`) and has no domain. **The app is live at [https://45.63.11.163](https://45.63.11.163)**, deployed and verified December 4, 2026. The host runs Ubuntu 26.04 with one CPU, 1.6 GiB RAM and Docker/Compose. Source lives at `/home/shivb/pokemon-teams`; the deployed image is tagged `fbd500ee184fcc4243074f8cd0166ccff052b9e1` (merged in PR #20).
+
+The initial build succeeded after authorized storage cleanup, leaving about 2.7 GiB free (95% used). Check disk space before subsequent builds and monitor other workloads: aim for at least 5 GB free plus their growth allowance. Further cleanup of the other project's backups was deferred by Shiv.
 
 Allow inbound TCP 80/443 and, optionally, UDP 443 in the Vultr and host firewalls. Keep SSH available. Do not publish port 8000. The app trusts forwarded headers because only Caddy reaches it on the private Compose network.
 
@@ -79,3 +81,12 @@ Use a known demo team containing Pikachu and explain the deliberate local edit. 
 ## What CI proves
 
 Deployment checks build the production image, validate the IP-certificate configuration without issuing certificates, load the packaged frontend asset, verify the secure session cookie, save a team, recreate the container and read the team from a verified database snapshot. Backup tests cover an active WAL, retention and failure preserving prior snapshots. Live certificate issuance, external firewall access, scheduled execution and browser review remain deployment checks on the real host.
+
+## Observed production verification — December 4, 2026
+
+- Public HTTPS passed normal certificate validation; HTTP redirects to HTTPS. Let's Encrypt issued the IP certificate. Automatic renewal is configured, but a renewal has not yet been observed.
+- The initial real PokéAPI sync loaded 1,351 Pokémon and all 18 type rows without creating change events. Catalogue, team CRUD, all 18 size/difficulty combinations, desktop/mobile UI and opponent saving passed against the public app.
+- Recreating the app container preserved both existing teams and the same login session. Docker's restart policy is configured; a full host reboot was not tested.
+- The host cron daemon ran the real full sync from 15:40:01 to 15:41:13 UTC: 1,351 Pokémon and 18 type rows, no failures. The temporary probe was removed; the Monday 14:00 UTC sync and daily 04:15 UTC backup entries remain alongside the host's existing jobs.
+- CLI rewind set Squirtle's Attack to 40; normal sync restored 48 and recorded the change at 15:45:13 UTC. Only affected profiles received it, dismissal persisted independently, and repeat sync recorded no event. The browser displayed `Attack 40 → 48 · Found Dec 4, 10:45:13 AM EST`.
+- The first backup, `/backups/pokemon-20261204T154833.096102Z.sqlite3`, passed `PRAGMA quick_check` and contained 1,351 Pokémon, 18 type rows, four teams and one change event. After Shiv approved the transfer, a copy on his laptop passed the same checks. This is a one-time off-server copy, not automated off-server retention. Daily server backup execution is configured; the first snapshot was run manually. See the [requirement audit](VALIDATION.md) for evidence and remaining submission steps.
