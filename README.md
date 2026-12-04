@@ -12,6 +12,7 @@ Build Pokémon teams, face a challenger, and find out when your Pokémon change.
 - **See every Pokémon.** All 1,351 (with special forms), 24 per page, with search. Cards show the picture, types and six stats.
 - **Build teams.** Save many teams of up to 6, in your order. One of each species per team.
 - **Face a challenger.** Pick Easy, Medium or Hard. The app builds a team the same size as yours and lets you save it. Each pick shows how it does against every Pokémon on your team. Hover, tab to or tap any edge score to see its math.
+- **Bonus: Battle Simulation.** After making a challenger, click **Battle Simulation**. Read each knockout in order, then see “Your team won!” or “Your team lost.” Survivors keep their HP. The [simple rules](docs/BATTLES.md) are explained in the app.
 - **Get change alerts.** A weekly job checks PokéAPI. If a Pokémon on your team changed in the last 7 days, a banner says what changed.
 
 ## Non-functional requirements
@@ -20,7 +21,7 @@ Build Pokémon teams, face a challenger, and find out when your Pokémon change.
 - **Works even if PokéAPI is down.** The app reads its own saved copy.
 - **Keeps data safe.** Data lives on the server's disk. A daily backup keeps the last 7 copies.
 - **Each profile sees only its own teams.** The server checks that a team belongs to the signed-in profile before it shows or changes it. But anyone who types the same name gets that profile (see [Deep dive 2](#2-usernames-now-real-login-later)).
-- **Safe to change.** About 120 automated tests run in GitHub Actions. They cover the backend, the frontend and backups.
+- **Safe to change.** About 130 automated tests run in GitHub Actions. They cover the backend, the frontend and backups.
 
 ## Core entities
 
@@ -159,16 +160,18 @@ Your team has 2 Pokémon, so each level picks 2:
 
 | Limit | Today | Next |
 |---|---|---|
-| It is a guess, not a battle: moves, abilities and items are left out | Every result says so | Use each Pokémon's real moves from PokéAPI, or run simple battle simulations |
+| Challenger scoring leaves out moves, abilities and items | The optional Battle Simulation runs a separate, simple HP battle; it does not change the score | Add real moves and validate the model against richer battles |
 | The 60/30/10 weights are guesses | The weights live in one place in the code, and every edge shows how they were used | Tune them with simulated battles and player feedback |
 | Speed counts twice (in the stat total and on its own) | Its own weight is small (10%) | Leave speed out of the stat total |
 | A score is not a chance of winning | The app never calls it one | Turn scores into win chances by testing them against simulated battles |
 | Challengers are picked one at a time, so picks can pile onto one type | Each pick lists who on your team it is good and weak against, so pile-ups are easy to spot | Add a team step that spreads out types |
-| Your team's order is saved but not scored | None | Give the first slot more weight, since it fights first |
+| Your team's order is saved but not scored | Battle Simulation uses roster order; challenger scoring still averages all pairs | Evaluate how order should affect challenger selection |
 | An average near 0 can hide one-sided fights | Every pair's edge is shown, with its math | Also limit how one-sided any single fight can be |
 | The ends feel odd: Hard picked legendary forms like Palkia Origin, and Easy picked very weak Pokémon like Sunkern (December 3 test) | None | Add a legendary filter and a minimum strength for Easy |
 
 [More detail](docs/MATCHUPS.md)
+
+**Bonus battle rules:** The two displayed teams fight in order. Faster Pokémon attack first; a knockout brings in the next teammate. The winner carries its remaining HP forward. It is a deterministic physical-attack model, so the same lineups give the same result. This bonus was requested after the original MVP; the damage formula, player-first speed ties and neutral strike for immune targets are AI-selected defaults for review. [Full rules and checks](docs/BATTLES.md).
 
 ### 4. The weekly check
 

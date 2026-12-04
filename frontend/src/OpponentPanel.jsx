@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "./api.js";
 import { displayName } from "./PokemonCard.jsx";
 import ScoreHint, { signedScore } from "./ScoreHint.jsx";
+import BattleSimulation from "./BattleSimulation.jsx";
 
 const MATCHUP_GROUPS = [
   { label: "Good against", tone: "favorable", includes: (score) => score > 0 },
@@ -236,6 +237,7 @@ export default function OpponentPanel({
             your team. Good / weak / even use the same type, stats and speed
             model.
           </p>
+          <BattleSimulation team={team} opponent={result} disabled={disabled} />
           <ol>
             {result.pokemon.map((pokemon, index) => {
               const reason = result.explanations[index];

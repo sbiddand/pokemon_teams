@@ -210,6 +210,47 @@ const keyed = (value, props = {}) => (
   <OpponentPanel key={JSON.stringify(value)} team={value} {...props} />
 );
 
+it("simulates the displayed opponent without another API call and clears obsolete battles", async () => {
+  const stats = { hp: 40, attack: 50, defense: 50, speed: 50 };
+  const battleTeam = { ...team, pokemon: [{ ...team.pokemon[0], stats }] };
+  api.mockResolvedValue({
+    ...result,
+    pokemon: [{ ...result.pokemon[0], stats }],
+  });
+  const { rerender } = render(keyed(battleTeam));
+  expect(
+    screen.queryByRole("button", { name: "Battle Simulation" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Battle Simulation" }),
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Your team lost.");
+  expect(api).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "easy" }));
+  expect(
+    screen.queryByRole("list", { name: "Knockouts in order" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Battle Simulation" }),
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Your team lost.");
+
+  fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
+  await screen.findByRole("button", { name: "Battle Simulation" });
+  expect(
+    screen.queryByRole("list", { name: "Knockouts in order" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Battle Simulation" }));
+  rerender(keyed({ ...battleTeam, name: "Changed team" }));
+  expect(
+    screen.queryByRole("button", { name: "Battle Simulation" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
 it("clears an obsolete result when the saved team changes", async () => {
   api.mockResolvedValue(result);
   const { rerender } = render(keyed(team));
