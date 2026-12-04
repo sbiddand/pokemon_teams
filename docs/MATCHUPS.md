@@ -36,3 +36,5 @@ Team Bulbasaur, Charmander and Squirtle, against the full catalogue on December 
 ## Not modeled
 
 Moves, abilities, items, levels, EVs and IVs, weather, switching, turns and team synergy. Team order is saved but not scored. There is no legality, generation or legendary filter, so Hard can pick forms that a given game's rules would not allow.
+
+The optional [Battle Simulation](BATTLES.md) uses the displayed rosters and pair type multipliers in a separate, simplified HP battle. It does not change this generator or its Edge formula. Its result can differ from the Edge assessment because roster order, remaining HP and individual knockouts matter in that simulation.

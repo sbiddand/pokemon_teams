@@ -1031,3 +1031,60 @@ h2 {
   padding-top: 10px;
   font-weight: 600;
 }
+.battle-simulation {
+  margin: 20px 0;
+  padding: 16px 12px;
+  border: 1px solid #60516d;
+  border-radius: 8px;
+  background: #17151e;
+}
+.battle-button {
+  width: 100%;
+}
+.battle-caption {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.battle-report h3 {
+  margin: 20px 0 8px;
+}
+.battle-log li {
+  display: flex;
+  gap: 10px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.battle-log li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.battle-step {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.battle-your-ko {
+  color: var(--acid);
+}
+.battle-opponent-ko {
+  color: #f4a3b6;
+}
+.battle-outcome {
+  display: grid;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 6px;
+  background: #25232b;
+  line-height: 1.5;
+}
+.battle-outcome > strong {
+  font-size: 1.3rem;
+}
+.battle-outcome.player > strong {
+  color: var(--acid);
+}
+.battle-outcome.opponent > strong {
+  color: #f4a3b6;
+}
+.battle-outcome > span {
+  font-size: 0.8rem;
+}
