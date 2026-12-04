@@ -1,43 +1,36 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { api } from "./api.js";
 import { displayName } from "./PokemonCard.jsx";
 
-export default function OpponentPanel({ team, onSave, disabled, onSessionExpired }) {
+// Workspace remounts this panel (via `key`) whenever the team or its roster
+// changes, so a result, or a late response, never outlives its team.
+export default function OpponentPanel({
+  team,
+  onSave,
+  disabled,
+  onSessionExpired,
+}) {
   const [difficulty, setDifficulty] = useState("medium");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const active = useRef(null);
-  const teamSnapshot = JSON.stringify(team);
-  useEffect(() => {
-    active.current?.abort();
-    setResult(null);
-    setError("");
-    setBusy(false);
-    return () => active.current?.abort();
-  }, [teamSnapshot]);
 
   async function findOpponent() {
-    const controller = new AbortController();
-    active.current?.abort();
-    active.current = controller;
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const data = await api(`/teams/${team.id}/opponents`, {
-        method: "POST",
-        body: JSON.stringify({ difficulty }),
-        signal: controller.signal,
-      });
-      if (!controller.signal.aborted) setResult(data);
+      setResult(
+        await api(`/teams/${team.id}/opponents`, {
+          method: "POST",
+          body: JSON.stringify({ difficulty }),
+        }),
+      );
     } catch (error) {
-      if (!controller.signal.aborted) {
-        if (error.status === 401) onSessionExpired();
-        else setError(error.message);
-      }
+      if (error.status === 401) onSessionExpired();
+      else setError(error.message);
     } finally {
-      if (!controller.signal.aborted) setBusy(false);
+      setBusy(false);
     }
   }
 
@@ -106,7 +99,9 @@ export default function OpponentPanel({ team, onSave, disabled, onSessionExpired
                   )}
                   <div>
                     <strong>{displayName(pokemon.name)}</strong>
-                    <p className="muted">{pokemon.types?.map(displayName).join(" / ")}</p>
+                    <p className="muted">
+                      {pokemon.types?.map(displayName).join(" / ")}
+                    </p>
                     <p>
                       Best model matchup: {displayName(reason.best_against)} (
                       {reason.attack_multiplier}× type effectiveness).
@@ -137,9 +132,8 @@ export default function OpponentPanel({ team, onSave, disabled, onSessionExpired
             <summary>How this matchup was chosen</summary>
             <p>{result.limitation}</p>
             <p>
-              60% type pressure, 30% base-stat total, 10% speed.{" "}
-              {result.candidate_count} candidates considered. Model:{" "}
-              {result.model_version}.
+              {result.method}. {result.candidate_count} candidates considered.
+              Model: {result.model_version}.
             </p>
           </details>
         </div>

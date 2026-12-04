@@ -24,6 +24,17 @@ const fieldName = (field) => {
 };
 const changeValue = (field, value) =>
   field.startsWith("type_chart.") ? `${value}×` : valueText(value);
+const SHORT_TIME = {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
+// Seconds and zone tell apart repeated identical changes from separate syncs.
+const EXACT_TIME = { ...SHORT_TIME, second: "2-digit", timeZoneName: "short" };
+const LocalTime = ({ iso, format }) => (
+  <time dateTime={iso}>{new Date(iso).toLocaleString(undefined, format)}</time>
+);
 
 function teamNames(teams) {
   if (teams.length === 1) return teams[0].name;
@@ -77,14 +88,7 @@ export default function AlertBanner({ request, onSessionExpired }) {
           </h2>
           <p className="alert-found-at">
             Found in our PokéAPI check on{" "}
-            <time dateTime={data.detected_at}>
-              {new Date(data.detected_at).toLocaleString(undefined, {
-                month: "short",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-            </time>
+            <LocalTime iso={data.detected_at} format={SHORT_TIME} />
           </p>
         </div>
         <button
@@ -119,23 +123,16 @@ export default function AlertBanner({ request, onSessionExpired }) {
                       <li key={index}>
                         <span>
                           {fieldName(change.field)}{" "}
-                          {changeValue(change.field, change.old)} → {changeValue(change.field, change.new)}
+                          {changeValue(change.field, change.old)} →{" "}
+                          {changeValue(change.field, change.new)}
                         </span>
-                        {change.detected_at && (
-                          <span className="alert-change-time">
-                            {" · Found "}
-                            <time dateTime={change.detected_at}>
-                              {new Date(change.detected_at).toLocaleString(undefined, {
-                                month: "short",
-                                day: "numeric",
-                                hour: "numeric",
-                                minute: "2-digit",
-                                second: "2-digit",
-                                timeZoneName: "short",
-                              })}
-                            </time>
-                          </span>
-                        )}
+                        <span className="alert-change-time">
+                          {" · Found "}
+                          <LocalTime
+                            iso={change.detected_at}
+                            format={EXACT_TIME}
+                          />
+                        </span>
                       </li>
                     ))}
                   </ul>

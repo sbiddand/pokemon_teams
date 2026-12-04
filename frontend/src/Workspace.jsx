@@ -122,6 +122,7 @@ export default function Workspace({ onSessionExpired }) {
             {busy ? "Saving or loading…" : status}
           </p>
           <OpponentPanel
+            // Remount when the team, its name or its roster changes.
             key={JSON.stringify(selected)}
             team={selected}
             onSave={create}
