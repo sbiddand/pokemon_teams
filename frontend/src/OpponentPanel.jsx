@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api.js";
 import { displayName } from "./PokemonCard.jsx";
+import ScoreHint, { signedScore } from "./ScoreHint.jsx";
 
 const MATCHUP_GROUPS = [
   { label: "Good against", tone: "favorable", includes: (score) => score > 0 },
@@ -11,6 +12,61 @@ const MATCHUP_GROUPS = [
   },
   { label: "Even", tone: "even", includes: (score) => score === 0 },
 ];
+
+function PairCalculation({ pokemon, matchup }) {
+  const calculation = matchup.calculation;
+  const operand = (value) => (value < 0 ? `(${value})` : value);
+  const signal = (multiplier, value) =>
+    multiplier === 0
+      ? "0× → −3 (immunity)"
+      : `${multiplier}× → log₂(${multiplier}) = ${value}`;
+  return (
+    <ScoreHint
+      score={matchup.score}
+      label={`${displayName(pokemon.name)} vs ${displayName(matchup.name)}`}
+    >
+      <span>Generated opponent − your Pokémon</span>
+      {[
+        ["type", "Type pressure"],
+        ["stats", "Base-stat total"],
+        ["speed", "Speed"],
+      ].map(([key, label]) => {
+        const part = calculation[key];
+        return (
+          <span className="score-term" key={key}>
+            <b>
+              {label} ({Math.round(part.weight * 100)}%)
+            </b>
+            <span>
+              {part.weight} × ({operand(part.opponent)} − {operand(part.player)}
+              ) ÷ {part.divisor} = {signedScore(part.value, 6)}
+            </span>
+            {key === "type" ? (
+              <span className="score-note">
+                Deals: {signal(matchup.attack_multiplier, part.opponent)}.{" "}
+                Takes: {signal(matchup.incoming_multiplier, part.player)}.
+              </span>
+            ) : (
+              <span className="score-note">
+                Divisor = max({part.opponent}, {part.player}, 1).
+              </span>
+            )}
+          </span>
+        );
+      })}
+      <span className="score-total">
+        Edge ≈ {signedScore(calculation.type.value, 6)} + (
+        {signedScore(calculation.stats.value, 6)}) + (
+        {signedScore(calculation.speed.value, 6)}) ={" "}
+        {signedScore(matchup.score)}
+      </span>
+      <span className="score-note">
+        Display values are rounded; the model adds unrounded contributions.
+        Positive favors the generated opponent.
+      </span>
+    </ScoreHint>
+  );
+}
 
 function MatchupBreakdown({ pokemon, matchups }) {
   const name = displayName(pokemon.name);
@@ -31,7 +87,10 @@ function MatchupBreakdown({ pokemon, matchups }) {
       </dl>
       <details className="matchup-details">
         <summary>All {matchups.length} matchups</summary>
-        <p>Deals / takes: type effectiveness. Edge: model score.</p>
+        <p>
+          Deals / takes: type effectiveness. Hover, focus or tap an Edge score
+          for the math.
+        </p>
         <table className="matchup-table">
           <caption className="sr-only">{name} against your team</caption>
           <thead>
@@ -49,8 +108,11 @@ function MatchupBreakdown({ pokemon, matchups }) {
                 <td>{matchup.attack_multiplier}×</td>
                 <td>{matchup.incoming_multiplier}×</td>
                 <td>
-                  {matchup.score > 0 ? "+" : ""}
-                  {matchup.score.toFixed(4)}
+                  {matchup.calculation ? (
+                    <PairCalculation pokemon={pokemon} matchup={matchup} />
+                  ) : (
+                    signedScore(matchup.score)
+                  )}
                 </td>
               </tr>
             ))}
@@ -145,8 +207,29 @@ export default function OpponentPanel({
           </div>
           <p className="assessment">{result.assessment}</p>
           <p className="muted">
-            Matchup edge: {result.score > 0 ? "+" : ""}
-            {result.score.toFixed(3)} · positive favors the opponent.
+            Matchup edge:{" "}
+            {result.score_calculation ? (
+              <ScoreHint score={result.score} label="Whole-team edge">
+                <span>
+                  The team edge averages {result.score_calculation.pair_count}{" "}
+                  {result.score_calculation.pair_count === 1 ? "pair" : "pairs"}{" "}
+                  ({result.pokemon.length} × {team.pokemon.length}).
+                </span>
+                <span className="score-total">
+                  {signedScore(result.score_calculation.total_pair_score, 6)} ÷{" "}
+                  {result.score_calculation.pair_count} ≈{" "}
+                  {signedScore(result.score)}
+                </span>
+                <span className="score-note">
+                  The model averages unrounded scores. Positive favors the
+                  opponent; negative favors your team. This is not a win
+                  probability.
+                </span>
+              </ScoreHint>
+            ) : (
+              signedScore(result.score)
+            )}{" "}
+            · positive favors the opponent.
           </p>
           <p className="muted matchup-guide">
             Every opponent is compared with all {team.pokemon.length} members of

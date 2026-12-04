@@ -969,3 +969,65 @@ h2 {
   text-transform: capitalize;
   font-weight: 500;
 }
+.score-hint {
+  display: inline-block;
+}
+.score-trigger {
+  border: 0;
+  padding: 4px 0;
+  min-height: 24px;
+  min-width: 44px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  cursor: help;
+}
+.score-tooltip {
+  position: fixed;
+  z-index: 100;
+  display: block;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #80708e;
+  border-radius: 8px;
+  background: #191722;
+  box-shadow: 0 8px 30px #0008;
+  color: #f4f2ec;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.score-tooltip > span,
+.score-term > span,
+.score-term > b {
+  display: block;
+}
+.score-tooltip > strong {
+  display: block;
+  margin-bottom: 6px;
+  text-transform: capitalize;
+}
+.score-term {
+  margin-top: 12px;
+}
+.score-term > b {
+  color: var(--acid);
+}
+.score-note {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin-top: 4px;
+}
+.score-total {
+  border-top: 1px solid #4b3b48;
+  margin-top: 12px;
+  padding-top: 10px;
+  font-weight: 600;
+}

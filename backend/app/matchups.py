@@ -45,15 +45,30 @@ def type_signal(multiplier):
     return -3.0 if multiplier == 0 else math.log2(multiplier)
 
 
-def pair_score(candidate, player, chart):
-    """Positive favors candidate. Antisymmetric, with bounded comparable components."""
+def weighted_term(name, opponent, player, divisor):
+    weight = WEIGHTS[name]
+    return {"weight": weight, "opponent": opponent, "player": player,
+            "divisor": divisor, "value": weight * (opponent - player) / divisor}
+
+
+def pair_calculation(candidate, player, chart):
+    """The existing formula, with its inputs retained for the explanation."""
     offense = type_signal(best_attack(candidate, player, chart))
     defense = type_signal(best_attack(player, candidate, chart))
     candidate_total, player_total = sum(candidate["stats"].values()), sum(player["stats"].values())
     candidate_speed, player_speed = candidate["stats"]["speed"], player["stats"]["speed"]
-    return (WEIGHTS["type pressure"] * (offense - defense) / 5
-            + WEIGHTS["base-stat total"] * (candidate_total - player_total) / max(candidate_total, player_total, 1)
-            + WEIGHTS["speed"] * (candidate_speed - player_speed) / max(candidate_speed, player_speed, 1))
+    parts = {
+        "type": weighted_term("type pressure", offense, defense, 5),
+        "stats": weighted_term("base-stat total", candidate_total, player_total, max(candidate_total, player_total, 1)),
+        "speed": weighted_term("speed", candidate_speed, player_speed, max(candidate_speed, player_speed, 1)),
+    }
+    parts["total"] = parts["type"]["value"] + parts["stats"]["value"] + parts["speed"]["value"]
+    return parts
+
+
+def pair_score(candidate, player, chart):
+    """Positive favors candidate. Antisymmetric, with bounded comparable components."""
+    return pair_calculation(candidate, player, chart)["total"]
 
 
 def generate(player, candidates, chart, difficulty):
@@ -88,11 +103,16 @@ def generate(player, candidates, chart, difficulty):
             "matchups": [{"pokemon_id": target["id"], "name": target["name"],
                 "score": round(pair_score(pokemon, target, chart), 4),
                 "attack_multiplier": best_attack(pokemon, target, chart),
-                "incoming_multiplier": best_attack(target, pokemon, chart)}
+                "incoming_multiplier": best_attack(target, pokemon, chart),
+                "calculation": pair_calculation(pokemon, target, chart)}
                 for target in player]})
     score = mean(score for _, score in chosen)
     return {"difficulty": difficulty, "pokemon": [pokemon for pokemon, _ in chosen],
             "score": round(score, 4), "explanations": explanations,
+            "score_calculation": {
+                "pair_count": len(chosen) * len(player),
+                "total_pair_score": math.fsum(m["calculation"]["total"] for e in explanations for m in e["matchups"]),
+            },
             "model_version": MODEL_VERSION, "candidate_count": len(candidates),
             "method": ", ".join(f"{weight:.0%} {name}" for name, weight in WEIGHTS.items()),
             "assessment": "Balanced by this model" if abs(score) <= 0.08 else
