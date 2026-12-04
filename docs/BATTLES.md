@@ -1,10 +1,10 @@
 # Bonus: Battle Simulation
 
-Shiv requested this after the original MVP: one **Battle Simulation** button, a complete battle between the selected team and generated counter team, the Pokémon that beat each other in order, then “Your team won!” or “Your team lost.”
+One **Battle Simulation** button plays a complete battle between the selected team and the generated counter team. It lists each knockout in order, then “Your team won!” or “Your team lost.” The [README](../README.md#5-bonus-battle-simulation) explains why it exists, with a worked example.
 
-## Proposed simple rules
+## Rules
 
-These are AI-selected defaults for human review in the PR, not claims about official Pokémon battle mechanics:
+These are simple first-pass rules, not official Pokémon battle mechanics:
 
 - Each side fields its first Pokémon, in the order displayed. When it is knocked out, the next teammate enters at full HP. The survivor keeps its remaining HP. The battle stops when one roster is exhausted; remaining teammates on the winning side do not need to enter.
 - Base HP is starting health. Speed determines who attacks first in every matchup; attacks alternate until a knockout. A fainted Pokémon cannot counterattack. Equal Speed favors the player's Pokémon. This deterministic tie rule gives the player an advantage in exact mirrors.
