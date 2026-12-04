@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
-from app.matchups import effectiveness, pair_score
+from app.matchups import Difficulty, effectiveness, generate, pair_score
 from app.models import Pokemon, TypeChart
 
 
@@ -42,6 +42,9 @@ def test_difficulties_equal_size_unique_species_ordered_and_repeatable(trainer, 
         assert len(result["pokemon"]) == size
         assert len({p["species_id"] for p in result["pokemon"]}) == size
         assert len(result["explanations"]) == size
+        for explanation in result["explanations"]:
+            assert [m["pokemon_id"] for m in explanation["matchups"]] == ids
+            assert [m["name"] for m in explanation["matchups"]] == [p["name"] for p in team["pokemon"]]
         assert result["model_version"] == "type-stats-v2"
         assert result["method"] == "60% type pressure, 30% base-stat total, 10% speed"
         outputs.append(result)
@@ -51,6 +54,32 @@ def test_difficulties_equal_size_unique_species_ordered_and_repeatable(trainer, 
         "/api/teams", json={"name": "Rival", "pokemon_ids": [p["id"] for p in outputs[2]["pokemon"]]}
     )
     assert saved.status_code == 201
+
+
+def test_full_explanations_show_both_directions_and_even_pairs(client, chart):
+    with Session(client.app.state.engine) as db:
+        player = [db.get(Pokemon, pid).model_dump() for pid in [4, 1, 7]]
+    result = generate(player, player, chart, Difficulty.hard)
+    squirtle = next(reason for reason in result["explanations"] if reason["pokemon_id"] == 7)
+    assert squirtle["matchups"] == [
+        {"pokemon_id": 4, "name": "charmander", "score": 0.24,
+         "attack_multiplier": 2.0, "incoming_multiplier": 0.5},
+        {"pokemon_id": 1, "name": "bulbasaur", "score": -0.24,
+         "attack_multiplier": 0.5, "incoming_multiplier": 2.0},
+        {"pokemon_id": 7, "name": "squirtle", "score": 0.0,
+         "attack_multiplier": 0.5, "incoming_multiplier": 0.5},
+    ]
+
+
+def test_full_explanations_preserve_immunity_and_dual_type_multipliers(client, chart):
+    with Session(client.app.state.engine) as db:
+        player = [db.get(Pokemon, pid).model_dump() for pid in [74, 25, 7]]
+    result = generate(player, player, chart, Difficulty.hard)
+    reasons = {reason["pokemon_id"]: reason["matchups"] for reason in result["explanations"]}
+    assert reasons[25][0]["attack_multiplier"] == 0  # Electric cannot hit Ground.
+    assert reasons[25][0]["incoming_multiplier"] == 2
+    assert reasons[7][0]["attack_multiplier"] == 4  # Water hits both Rock and Ground.
+    assert reasons[7][0]["incoming_multiplier"] == 1
 
 
 def test_empty_team_and_invalid_difficulty(trainer):

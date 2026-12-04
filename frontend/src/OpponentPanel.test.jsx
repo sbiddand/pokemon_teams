@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import OpponentPanel from "./OpponentPanel.jsx";
 import { api } from "./api.js";
@@ -20,6 +20,15 @@ const result = {
       watch_out_for: "squirtle",
       attack_multiplier: 2,
       incoming_multiplier: 1,
+      matchups: [
+        {
+          pokemon_id: 7,
+          name: "squirtle",
+          score: 0.21,
+          attack_multiplier: 2,
+          incoming_multiplier: 1,
+        },
+      ],
     },
   ],
   candidate_count: 12,
@@ -43,6 +52,78 @@ it("generates the chosen difficulty and saves the actual returned roster", async
     screen.getByRole("button", { name: "Save opponent as a team" }),
   );
   expect(save).toHaveBeenCalledWith("Starters · hard rival", [25]);
+});
+
+it("accounts for all six targets once in the summary and shows both attack directions", async () => {
+  const matchups = [
+    {
+      pokemon_id: 4,
+      name: "charmander",
+      score: 0.12,
+      attack_multiplier: 1,
+      incoming_multiplier: 1,
+    },
+    {
+      pokemon_id: 3,
+      name: "venusaur",
+      score: -0.2,
+      attack_multiplier: 0.5,
+      incoming_multiplier: 1,
+    },
+    {
+      pokemon_id: 7,
+      name: "squirtle",
+      score: 0.3,
+      attack_multiplier: 2,
+      incoming_multiplier: 1,
+    },
+    {
+      pokemon_id: 74,
+      name: "geodude",
+      score: -0.6,
+      attack_multiplier: 0,
+      incoming_multiplier: 2,
+    },
+    {
+      pokemon_id: 132,
+      name: "ditto",
+      score: 0,
+      attack_multiplier: 1,
+      incoming_multiplier: 1,
+    },
+    {
+      pokemon_id: 150,
+      name: "mewtwo",
+      score: 0.05,
+      attack_multiplier: 2,
+      incoming_multiplier: 2,
+    },
+  ];
+  api.mockResolvedValue({ ...result, explanations: [{ matchups }] });
+  render(<OpponentPanel team={{ ...team, pokemon: matchups }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Find my opponent" }));
+  const summary = await screen.findByLabelText("pikachu matchup summary");
+  expect(summary).toHaveTextContent("Good againstcharmander, squirtle, mewtwo");
+  expect(summary).toHaveTextContent("Weak againstvenusaur, geodude");
+  expect(summary).toHaveTextContent("Evenditto");
+  expect(within(summary).getAllByRole("definition")).toHaveLength(3);
+  expect(screen.queryByText(/Best model matchup:/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("All 6 matchups"));
+  const table = screen.getByRole("table", {
+    name: "pikachu against your team",
+  });
+  expect(within(table).getAllByRole("row")).toHaveLength(7); // Header plus all six targets.
+  expect(
+    within(table).getByRole("row", { name: "geodude 0× 2× -0.6000" }),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole("row", { name: "mewtwo 2× 2× +0.0500" }),
+  ).toBeInTheDocument();
+  expect(
+    within(table)
+      .getAllByRole("rowheader")
+      .map((row) => row.textContent),
+  ).toEqual(matchups.map((m) => m.name));
 });
 
 it("does not generate for empty teams", () => {

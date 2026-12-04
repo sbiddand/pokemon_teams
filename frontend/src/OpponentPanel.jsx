@@ -2,6 +2,65 @@ import { useState } from "react";
 import { api } from "./api.js";
 import { displayName } from "./PokemonCard.jsx";
 
+const MATCHUP_GROUPS = [
+  { label: "Good against", tone: "favorable", includes: (score) => score > 0 },
+  {
+    label: "Weak against",
+    tone: "unfavorable",
+    includes: (score) => score < 0,
+  },
+  { label: "Even", tone: "even", includes: (score) => score === 0 },
+];
+
+function MatchupBreakdown({ pokemon, matchups }) {
+  const name = displayName(pokemon.name);
+  return (
+    <>
+      <dl className="matchup-summary" aria-label={`${name} matchup summary`}>
+        {MATCHUP_GROUPS.map(({ label, tone, includes }) => {
+          const targets = matchups.filter((matchup) => includes(matchup.score));
+          return targets.length ? (
+            <div className={tone} key={label}>
+              <dt>{label}</dt>
+              <dd>
+                {targets.map((target) => displayName(target.name)).join(", ")}
+              </dd>
+            </div>
+          ) : null;
+        })}
+      </dl>
+      <details className="matchup-details">
+        <summary>All {matchups.length} matchups</summary>
+        <p>Deals / takes: type effectiveness. Edge: model score.</p>
+        <table className="matchup-table">
+          <caption className="sr-only">{name} against your team</caption>
+          <thead>
+            <tr>
+              <th scope="col">Your Pokémon</th>
+              <th scope="col">Deals</th>
+              <th scope="col">Takes</th>
+              <th scope="col">Edge</th>
+            </tr>
+          </thead>
+          <tbody>
+            {matchups.map((matchup) => (
+              <tr key={matchup.pokemon_id}>
+                <th scope="row">{displayName(matchup.name)}</th>
+                <td>{matchup.attack_multiplier}×</td>
+                <td>{matchup.incoming_multiplier}×</td>
+                <td>
+                  {matchup.score > 0 ? "+" : ""}
+                  {matchup.score.toFixed(4)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </>
+  );
+}
+
 // Workspace remounts this panel (via `key`) whenever the team or its roster
 // changes, so a result, or a late response, never outlives its team.
 export default function OpponentPanel({
@@ -89,29 +148,31 @@ export default function OpponentPanel({
             Matchup edge: {result.score > 0 ? "+" : ""}
             {result.score.toFixed(3)} · positive favors the opponent.
           </p>
+          <p className="muted matchup-guide">
+            Every opponent is compared with all {team.pokemon.length} members of
+            your team. Good / weak / even use the same type, stats and speed
+            model.
+          </p>
           <ol>
             {result.pokemon.map((pokemon, index) => {
               const reason = result.explanations[index];
               return (
                 <li key={pokemon.id}>
-                  {pokemon.sprite && (
-                    <img src={pokemon.sprite} width="64" height="64" alt="" />
-                  )}
-                  <div>
-                    <strong>{displayName(pokemon.name)}</strong>
-                    <p className="muted">
-                      {pokemon.types?.map(displayName).join(" / ")}
-                    </p>
-                    <p>
-                      Best model matchup: {displayName(reason.best_against)} (
-                      {reason.attack_multiplier}× type effectiveness).
-                    </p>
-                    <p>
-                      Watch: {displayName(reason.watch_out_for)} (
-                      {reason.incoming_multiplier}× incoming type
-                      effectiveness).
-                    </p>
+                  <div className="opponent-heading">
+                    {pokemon.sprite && (
+                      <img src={pokemon.sprite} width="64" height="64" alt="" />
+                    )}
+                    <div>
+                      <strong>{displayName(pokemon.name)}</strong>
+                      <p className="muted">
+                        {pokemon.types?.map(displayName).join(" / ")}
+                      </p>
+                    </div>
                   </div>
+                  <MatchupBreakdown
+                    pokemon={pokemon}
+                    matchups={reason.matchups}
+                  />
                 </li>
               );
             })}
@@ -131,6 +192,13 @@ export default function OpponentPanel({
           <details>
             <summary>How this matchup was chosen</summary>
             <p>{result.limitation}</p>
+            <p>
+              Each pair uses the best attack among each Pokémon’s own types.
+              Positive edge favors the generated opponent; negative favors your
+              Pokémon. Even means the score rounds to zero at four decimals.
+              Both Pokémon can deal super-effective damage to each other, so the
+              full table shows both directions.
+            </p>
             <p>
               {result.method}. {result.candidate_count} candidates considered.
               Model: {result.model_version}.

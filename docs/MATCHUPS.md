@@ -20,6 +20,16 @@ For candidate A against player Pokémon B:
 
 Easy takes the lowest scores, Hard the highest, and Medium the closest individual scores to zero. Select N distinct species, where N is the player's team size (1–6). Alternate forms share a species ID. Opposing teams may share species, including mirrors. Easy ≤ Medium ≤ Hard for this independent scoring objective; a balanced matchup may be unattainable. “Balanced by this model” means absolute team score ≤ 0.08. Neither the threshold nor the weights is calibrated.
 
+## Explain every matchup
+
+Shiv requested full-team explanations after the original one-best/one-watch descriptions repeatedly named the same targets. Generation already compares every candidate with every selected Pokémon; this change exposes those comparisons without changing the formula, rankings, difficulty settings or chosen roster.
+
+Each generated Pokémon now has one comparison for every selected team member, in saved-team order. The summary groups targets by the existing pair score: **Good against** for positive, **Weak against** for negative and **Even** for zero after rounding to four decimals. These are model edges, not predictions of a battle result; type effectiveness alone does not determine the group because stats and speed also contribute. Empty groups are omitted. Every target appears exactly once in the summary.
+
+An expandable table shows every pair's outgoing multiplier (Deals), incoming multiplier (Takes) and score (Edge). Both directions use the same best own-type attack assumption as generation. This preserves immunities, resistances and dual-type effects, and makes two-way vulnerabilities visible even when the overall model favors one Pokémon. A team of six produces 36 pair explanations. This describes all pairs; it does not add a requirement that each player Pokémon has a dedicated favorable counter or introduce team-synergy optimization.
+
+The API adds `matchups` to each explanation while retaining the previous best/watch fields for older clients. AI selected the grouping and expandable-table presentation in response to Shiv's requested coverage; the scoring model remains v2.
+
 ## Observed example and limitations
 
 For Bulbasaur/Charmander/Squirtle, on December 3:
