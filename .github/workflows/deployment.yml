@@ -1,0 +1,62 @@
+name: Deployment checks
+on:
+  pull_request:
+    paths: [Dockerfile, .dockerignore, compose.yaml, 'deploy/**', 'backend/**', 'frontend/**', '.github/workflows/deployment.yml']
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE_ADDRESS: 203.0.113.10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify backup and restore behavior
+        run: python3 -m unittest discover -s deploy -p 'test_*.py'
+      - name: Build production image and validate Compose
+        run: |
+          docker compose config --quiet
+          docker compose build app
+      - name: Validate IP HTTPS configuration without requesting a certificate
+        run: docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Check packaged frontend, secure cookie and saved team
+        run: |
+          docker compose up --detach --wait app
+          docker compose exec -T app python - <<'PY'
+          import json, re, urllib.request
+          origin = 'http://127.0.0.1:8000'
+          page = urllib.request.urlopen(origin).read().decode()
+          asset = re.search(r'src="(/assets/[^\"]+\.js)"', page).group(1)
+          assert urllib.request.urlopen(origin + asset).status == 200
+          request = urllib.request.Request(origin + '/api/session', data=b'{"username":"deploy_check"}', headers={'Content-Type':'application/json'})
+          response = urllib.request.urlopen(request)
+          cookie = response.headers['Set-Cookie']
+          assert 'Secure' in cookie and 'HttpOnly' in cookie
+          request = urllib.request.Request(origin + '/api/teams', data=b'{"name":"Persist across recreation"}', headers={'Content-Type':'application/json','Cookie':cookie.split(';',1)[0]})
+          assert urllib.request.urlopen(request).status == 201
+          PY
+      - name: Verify persistence after container recreation and backup restore
+        run: |
+          docker compose up --detach --wait --force-recreate app
+          docker compose exec -T app python - <<'PY'
+          import sqlite3
+          with sqlite3.connect('/data/pokemon.db') as db:
+              assert db.execute('SELECT name FROM team').fetchall() == [('Persist across recreation',)]
+          PY
+          docker compose run --rm --no-deps app python /app/deploy/backup.py
+          docker compose exec -T app python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          snapshot = sorted(Path('/backups').glob('pokemon-*.sqlite3'))[-1]
+          with sqlite3.connect(snapshot) as db:
+              assert db.execute('SELECT name FROM team').fetchall() == [('Persist across recreation',)]
+          PY
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Remove disposable CI containers and volumes
+        if: always()
+        run: docker compose down --volumes

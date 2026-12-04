@@ -15,5 +15,6 @@ Keep this record factual. AI-written code is not evidence of human review, and m
 | Requirement audit (#17) | Codex checked every PDF requirement against tests and the running app and condensed the README. | Requested by Shiv; public hosting and reviewer access left open. |
 | Alert timestamps (#18) | Codex added each change's own detection time to the API and banner. | Shiv chose to show both identical changes with timestamps, instead of the AI's suggestion to collapse them. |
 | Review cleanup | Claude reviewed main after #18, simplified the sync, type-chart and opponent-panel code, made the scoring weights a single source, added a formatting check to CI, and consolidated the docs. | Requested by Shiv; review pending. |
+| Vultr deployment | Codex inspected the server, researched public IP certificates and prepared the container build, HTTPS configuration, persistent volumes, maintenance jobs, bounded backup retention and deployment checks. | Shiv chose his existing Vultr server, confirmed there is no domain and authorized storage analysis/cleanup. Container packaging and seven-snapshot retention are AI-proposed defaults for PR review; public deployment remains a separate observed milestone. |
 
 Record assistance in each PR and update this file when that work is ready. Do not claim independent authorship or completed human review unless it happened.

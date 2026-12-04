@@ -65,6 +65,8 @@ Profiles are a deliberate demo mechanism, not authentication: entering an existi
 
 ## Deploying
 
+For the prepared Docker Compose setup, IP-address HTTPS, persistent volumes, scheduling and recovery, follow [DEPLOYMENT.md](DEPLOYMENT.md).
+
 1. Run one API instance with a durable disk for SQLite. A serverless or ephemeral filesystem does not persist data.
 2. Build the frontend so the API serves it from the same origin.
 3. Set `DATABASE_URL` to an absolute path on that disk, and `COOKIE_SECURE=1` behind HTTPS.

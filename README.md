@@ -1,6 +1,6 @@
 # Pokémon Team Arena
 
-A fighting-game-inspired team builder with saved rosters, explainable opponents and data-change alerts. **Local functionality is verified; public hosting and reviewer access remain submission steps.** [Requirement audit](docs/VALIDATION.md) · [Setup and tests](docs/DEVELOPMENT.md).
+A fighting-game-inspired team builder with saved rosters, explainable opponents and data-change alerts. **Local functionality is verified; public hosting and reviewer access remain submission steps.** [Requirement audit](docs/VALIDATION.md) · [Setup and tests](docs/DEVELOPMENT.md) · [Vultr deployment](docs/DEPLOYMENT.md).
 
 ## Architecture
 

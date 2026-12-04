@@ -1,0 +1,7 @@
+# Host timezone: UTC. Keep existing crontab entries when installing these lines.
+# Replace /home/shivb/pokemon-teams with the deployment checkout path.
+# systemd-cat sends output and errors to journald instead of an unbounded text file.
+# Monday 14:00 UTC is 09:00 EST / 10:00 EDT.
+0 14 * * 1 /usr/bin/systemd-cat -t pokemon-sync /bin/sh /home/shivb/pokemon-teams/deploy/job.sh sync
+# Daily database snapshot at 04:15 UTC; retains the seven latest successful snapshots.
+15 4 * * * /usr/bin/systemd-cat -t pokemon-backup /bin/sh /home/shivb/pokemon-teams/deploy/job.sh backup
